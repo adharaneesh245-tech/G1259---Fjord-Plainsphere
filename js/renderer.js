@@ -995,10 +995,12 @@
       }
     }
 
-    _drawPressureGauge(ctx, radius, pressure) {
+    _drawPressureGauge(ctx, radius, pressure, t = 0) {
       const startA = Math.PI * 0.75;
       const totalSpan = Math.PI * 1.5;
       const p = Math.max(0, Math.min(1, pressure / 100));
+      const isCritical = p >= 0.75;
+      const warnPulse = isCritical ? 0.5 + 0.5 * Math.sin(t * 14) : 0;
 
       ctx.save();
       ctx.lineCap = 'round';
@@ -1016,11 +1018,29 @@
       ctx.arc(0, 0, radius, startA + totalSpan * 0.5, startA + totalSpan * 0.8);
       ctx.stroke();
 
-      // Red zone (80% - 100%)
-      ctx.strokeStyle = '#f87171';
+      // Red zone (80% - 100%) with pulsing critical glow
+      ctx.save();
+      ctx.strokeStyle = isCritical ? '#ff4d4d' : '#f87171';
+      ctx.lineWidth = isCritical ? 5 + warnPulse * 2.5 : 5;
+      if (isCritical) {
+        ctx.shadowColor = '#ff3b3b';
+        ctx.shadowBlur = 10 + warnPulse * 14;
+      }
       ctx.beginPath();
       ctx.arc(0, 0, radius, startA + totalSpan * 0.8, startA + totalSpan);
       ctx.stroke();
+      ctx.restore();
+
+      // Pulsing outer warning ring when approaching critical red line
+      if (isCritical) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 77, 77, ${0.35 + warnPulse * 0.5})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Needle indicator
       const needleA = startA + totalSpan * p;
@@ -1243,7 +1263,7 @@
 
       // 4. Central Rotating Mechanism (planetary gears, aiming gimbal arm, core orb)
       this._drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, world.invulnTimer, t, world.pulseActive);
-      this._drawPressureGauge(ctx, rCore + 12, world.pressure || 0);
+      this._drawPressureGauge(ctx, rCore + 12, world.pressure || 0, t);
 
       // 5. Player-Controlled Catcher / Shield Gate Arc
       const halfSpan = M.GATE_ARC_SPAN * 0.5;

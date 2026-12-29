@@ -79,6 +79,10 @@
     gameOver() {
       this.playTone(260, 110, 0.4, 'triangle', 0.09);
     }
+
+    pressureWarning() {
+      this.playTone(640, 460, 0.09, 'sawtooth', 0.055);
+    }
   }
 
   class Game {
@@ -126,6 +130,7 @@
       this.constellationReveal = null;
       this.skyPortals = [];
       this.pressure = 0;
+      this.pressureWarnTimer = 0;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -673,6 +678,16 @@
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.pressure = Math.max(0, this.pressure - 8 * dt);
+
+      if (this.pressure >= 75) {
+        this.pressureWarnTimer -= dt;
+        if (this.pressureWarnTimer <= 0) {
+          this.sfx.pressureWarning();
+          this.pressureWarnTimer = this.pressure >= 90 ? 0.32 : 0.55;
+        }
+      } else {
+        this.pressureWarnTimer = 0;
+      }
 
       // Check whether the rotating star-wheel mask matches the required constellation position
       this._checkStarAlignment();
