@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fjord Plain sphere</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="top-bar" aria-label="Game controls">
+      <div class="brand">
+        <span class="brand-orb" aria-hidden="true"></span>
+        <span class="brand-title">Fjord Plain sphere</span>
+      </div>
+      <div class="bar-actions">
+        <span id="state-badge" class="state-badge" title="Current game state">MENU</span>
+        <button id="btn-debug" class="icon-btn" type="button" title="Toggle diagnostics (F3)" aria-pressed="false">HUD</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle audio (M)" aria-pressed="false">SFX ON</button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause game (P / Esc)" hidden>PAUSE</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Fjord Plain sphere 2D game canvas">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+
+      <!-- Live HUD during gameplay -->
+      <div id="hud-overlay" class="hud-overlay" hidden>
+        <div class="hud-group">
+          <div class="hud-card">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">RUNES</span>
+            <span id="hud-runes" class="hud-value">0</span>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">BEST</span>
+            <span id="hud-best" class="hud-value">0</span>
+          </div>
+        </div>
+        <div class="hud-group">
+          <div class="hud-card hud-integrity">
+            <span class="hud-label">SPHERE INTEGRITY</span>
+            <div id="hud-lives" class="lives-row" aria-label="Remaining integrity"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menu Overlay -->
+      <section id="overlay-menu" class="state-overlay" role="dialog" aria-labelledby="menu-title">
+        <div class="panel">
+          <p class="eyebrow">2D HTML5 CANVAS</p>
+          <h1 id="menu-title" class="panel-title">Fjord Plain sphere</h1>
+          <p class="panel-desc">
+            Glide the radiant plainsphere across misty Nordic ridges. Gather amber rune shards and leap clear of jagged frost spires.
+          </p>
+          <div class="controls-grid" aria-label="Controls">
+            <div class="control-chip"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd><span>Steer</span></div>
+            <div class="control-chip"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump</span></div>
+            <div class="control-chip"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></div>
+            <div class="control-chip"><kbd>F3</kbd><span>Diagnostics</span></div>
+          </div>
+          <div class="panel-actions">
+            <button id="btn-play" class="primary-btn" type="button">PLAY</button>
+          </div>
+          <p class="best-line">Best score: <strong id="menu-best">0</strong></p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-paused" class="state-overlay" role="dialog" aria-labelledby="paused-title" hidden>
+        <div class="panel panel-compact">
+          <p class="eyebrow">STATE: PAUSED</p>
+          <h2 id="paused-title" class="panel-title">Paused</h2>
+          <p class="panel-desc">Simulation loop is suspended. Resume when ready.</p>
+          <div class="panel-actions">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-restart-paused" class="secondary-btn" type="button">RESTART</button>
+            <button id="btn-menu-paused" class="ghost-btn" type="button">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="state-overlay" role="dialog" aria-labelledby="gameover-title" hidden>
+        <div class="panel panel-compact">
+          <p class="eyebrow">STATE: GAME_OVER</p>
+          <h2 id="gameover-title" class="panel-title">Sphere Shattered</h2>
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-label">SCORE</span>
+              <span id="final-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">RUNES</span>
+              <span id="final-runes" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">BEST</span>
+              <span id="final-best" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="panel-actions">
+            <button id="btn-retry" class="primary-btn" type="button">PLAY AGAIN</button>
+            <button id="btn-menu-over" class="ghost-btn" type="button">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Touch Controls (shown on coarse pointers / narrow viewports) -->
+      <div id="touch-controls" class="touch-controls" aria-label="Touch controls" hidden>
+        <div class="touch-cluster">
+          <button id="touch-left" class="touch-btn" type="button" aria-label="Move left">◀</button>
+          <button id="touch-right" class="touch-btn" type="button" aria-label="Move right">▶</button>
+        </div>
+        <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
