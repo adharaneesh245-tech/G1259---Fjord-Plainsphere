@@ -1349,8 +1349,9 @@
       if (!objects) return;
       for (const obj of objects) {
         const ch = obj.channel;
-        const x = M.CENTER_X + ch.dx * obj.dist;
-        const y = M.CENTER_Y + ch.dy * obj.dist;
+        const lat = obj.lateralOffset || 0;
+        const x = M.CENTER_X + ch.dx * obj.dist - ch.dy * lat;
+        const y = M.CENTER_Y + ch.dy * obj.dist + ch.dx * lat;
 
         ctx.save();
         ctx.translate(x, y);

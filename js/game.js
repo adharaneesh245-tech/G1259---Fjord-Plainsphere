@@ -761,12 +761,24 @@
       const isHazard = Math.random() < lvl.hazardChance;
       const startDist = Math.min(ch.length + M.BASIN_RADIUS - 28, ch.id === 'E' || ch.id === 'W' ? 560 : 340);
 
+      const sizes = [
+        { name: 'small', radius: 12, speedMult: 1.22 },
+        { name: 'medium', radius: 18, speedMult: 1.0 },
+        { name: 'large', radius: 25, speedMult: 0.8 },
+      ];
+      const patterns = ['steady', 'surge', 'weave'];
+      const sizeSpec = sizes[Math.floor(Math.random() * sizes.length)];
+      const pattern = patterns[Math.floor(Math.random() * patterns.length)];
+
       this.objects.push({
         type: isHazard ? 'hazard' : 'rune',
         channel: ch,
         dist: startDist,
-        speed: this.flowSpeed * (isHazard ? 1.04 : 0.94),
-        radius: isHazard ? 17 : 15,
+        speed: this.flowSpeed * (isHazard ? sizeSpec.speedMult : 0.94),
+        radius: isHazard ? sizeSpec.radius : 15,
+        size: isHazard ? sizeSpec.name : 'medium',
+        pattern: isHazard ? pattern : 'steady',
+        lateralOffset: 0,
         phase: Math.random() * Math.PI * 2,
       });
 
@@ -780,7 +792,13 @@
     _updateObjects(dt) {
       for (let i = this.objects.length - 1; i >= 0; i--) {
         const obj = this.objects[i];
-        obj.dist -= obj.speed * dt;
+        let moveSpeed = obj.speed;
+        if (obj.pattern === 'surge') {
+          moveSpeed *= 1 + 0.45 * Math.sin(this.time * 4.5 + obj.phase);
+        } else if (obj.pattern === 'weave') {
+          obj.lateralOffset = Math.sin(this.time * 3.2 + obj.phase) * 14;
+        }
+        obj.dist -= moveSpeed * dt;
 
         // Check gate interception radius
         if (obj.dist <= M.GATE_RADIUS + 8 && obj.dist >= M.GATE_RADIUS - 16) {
