@@ -182,6 +182,14 @@
         this._drawConstellationReveal(ctx, world.constellationReveal, world.time || 0);
       }
 
+      // 5d. Red Failure Flash on iceberg-to-rig impact
+      if (world.impactFlash > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 59, 92, ${world.impactFlash * 0.28})`;
+        ctx.fillRect(this.bleedLeft, this.bleedTop, this.bleedRight - this.bleedLeft, this.bleedBottom - this.bleedTop);
+        ctx.restore();
+      }
+
       // 6. Resonance Pulse Shockwave traveling down all 4 channels
       if (world.pulseActive) {
         this._drawPulseWave(ctx, world.pulseRadius, world.pulseAlpha);
@@ -350,8 +358,8 @@
         ctx.strokeStyle = isAligned
           ? 'rgba(182, 255, 246, 0.42)'
           : alert === 'hazard'
-          ? 'rgba(255, 158, 178, 0.38)'
-          : 'rgba(162, 230, 248, 0.22)';
+            ? 'rgba(255, 158, 178, 0.38)'
+            : 'rgba(162, 230, 248, 0.22)';
         ctx.lineWidth = 2;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -1246,10 +1254,10 @@
         ctx.fillStyle = alert === 'hazard'
           ? '#ff7a96'
           : alert === 'rune'
-          ? '#ffd17d'
-          : isAligned
-          ? '#7cf5e4'
-          : '#3d728a';
+            ? '#ffd17d'
+            : isAligned
+              ? '#7cf5e4'
+              : '#3d728a';
         ctx.beginPath();
         ctx.arc(bx, by, isAligned || alert ? 6.8 : 4.6, 0, Math.PI * 2);
         ctx.fill();
@@ -1367,6 +1375,14 @@
 
           ctx.rotate(Math.sin(time * 3.6 + obj.phase) * 0.25);
           const s = obj.radius;
+          if (obj.warning) {
+            const wp = 0.5 + 0.5 * Math.sin(time * 16);
+            ctx.strokeStyle = `rgba(255, 77, 109, ${0.45 + wp * 0.55})`;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, s + 7 + wp * 4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
           const grad = ctx.createLinearGradient(-s, -s, s, s);
           grad.addColorStop(0, P.runeCore);
           grad.addColorStop(0.5, P.runeMid);
@@ -1402,6 +1418,14 @@
           ctx.fill();
 
           const s = obj.radius;
+          if (obj.warning) {
+            const wp = 0.5 + 0.5 * Math.sin(time * 16);
+            ctx.strokeStyle = `rgba(255, 77, 109, ${0.45 + wp * 0.55})`;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, s + 7 + wp * 4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
           const grad = ctx.createLinearGradient(s, 0, -s, 0);
           grad.addColorStop(0, '#f0fbff');
           grad.addColorStop(0.45, '#76d2f0');

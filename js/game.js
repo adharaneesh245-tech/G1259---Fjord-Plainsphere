@@ -27,7 +27,7 @@
         }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+        this.ctx.resume().catch(() => { });
       }
     }
 
@@ -133,6 +133,7 @@
       this.pressureWarnTimer = 0;
       this.pressureLocked = false;
       this.rotationCooldown = 0;
+      this.impactFlash = 0;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -731,6 +732,9 @@
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       }
+      if (this.impactFlash > 0) {
+        this.impactFlash = Math.max(0, this.impactFlash - dt * 2.6);
+      }
 
       // Expand active resonance pulse shockwave
       if (this.pulseActive) {
@@ -800,6 +804,13 @@
         }
         obj.dist -= moveSpeed * dt;
 
+        // Proximity warning when an unblocked iceberg approaches the Plainsphere rig
+        obj.warning =
+          obj.type === 'hazard' &&
+          obj.channel.id !== this.activeChannel &&
+          obj.dist <= M.GATE_RADIUS + 55 &&
+          obj.dist > M.GATE_RADIUS + 8;
+
         // Check gate interception radius
         if (obj.dist <= M.GATE_RADIUS + 8 && obj.dist >= M.GATE_RADIUS - 16) {
           const isAligned = obj.channel.id === this.activeChannel;
@@ -824,21 +835,25 @@
           }
         }
 
-        // Check central core impact
-        if (obj.dist <= M.CORE_RADIUS + 10) {
-          const x = M.CENTER_X + obj.channel.dx * obj.dist;
-          const y = M.CENTER_Y + obj.channel.dy * obj.dist;
+        // Sprite-to-rig collision detection (iceberg sprite vs Plainsphere core rig)
+        const lat = obj.lateralOffset || 0;
+        const ix = M.CENTER_X + obj.channel.dx * obj.dist - obj.channel.dy * lat;
+        const iy = M.CENTER_Y + obj.channel.dy * obj.dist + obj.channel.dx * lat;
+        const distToCore = Math.hypot(ix - M.CENTER_X, iy - M.CENTER_Y);
 
+        if (distToCore <= M.CORE_RADIUS + obj.radius) {
           if (obj.type === 'hazard') {
             if (this.invulnTimer <= 0) {
-              this._damageCore(x, y);
+              this.impactFlash = 1.0;
+              this._spawnFloatingText(ix, iy - 18, this.lives <= 1 ? 'CORE BREACHED!' : 'ICEBERG IMPACT!', '#ff6b81');
+              this._damageCore(ix, iy);
             } else {
-              this._spawnBurst(x, y, '#b6f0ff', 10, 140);
+              this._spawnBurst(ix, iy, '#b6f0ff', 10, 140);
             }
           } else {
             // Missed amber rune fades gently and resets combo
             this.combo = 1;
-            this._spawnBurst(x, y, 'rgba(247, 190, 109, 0.7)', 6, 80);
+            this._spawnBurst(ix, iy, 'rgba(247, 190, 109, 0.7)', 6, 80);
           }
 
           this.objects.splice(i, 1);
