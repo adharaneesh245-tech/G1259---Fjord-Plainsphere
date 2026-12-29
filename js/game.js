@@ -131,6 +131,8 @@
       this.skyPortals = [];
       this.pressure = 0;
       this.pressureWarnTimer = 0;
+      this.pressureLocked = false;
+      this.rotationCooldown = 0;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -651,22 +653,38 @@
       // --- PLAYING state ---
       // Read player direction / relative rotation / pulse inputs
       const dir = this.input.consumeDirection();
-      if (dir) {
-        if (dir !== this.activeChannel) {
-          this.pressure = Math.min(100, this.pressure + 14);
-        }
-        this.alignToChannel(dir);
-      }
-
       const step = this.input.consumeStep();
-      if (step !== 0) {
-        const curIdx = CHANNEL_ORDER.indexOf(this.activeChannel);
-        const nextIdx = (curIdx + step + 4) % 4;
-        this.alignToChannel(CHANNEL_ORDER[nextIdx]);
-        this.targetStarWheelAngle += step * (Math.PI / 2);
-        this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
-        this.isConstellationAligned = false;
-        this.pressure = Math.min(100, this.pressure + 16);
+
+      if ((dir && dir !== this.activeChannel) || step !== 0) {
+        if (this.pressureLocked || this.pressure >= 98) {
+          this.pressureLocked = true;
+          this.sfx.pressureWarning();
+          this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 95, 'OVERPRESSURE - COOLING', '#ff7b7b');
+        } else {
+          const controlledGain = this.rotationCooldown <= 0 ? 6 : 12;
+          this.rotationCooldown = 0.45;
+
+          if (dir) {
+            if (dir !== this.activeChannel) {
+              this.pressure = Math.min(100, this.pressure + controlledGain);
+            }
+            this.alignToChannel(dir);
+          }
+
+          if (step !== 0) {
+            const curIdx = CHANNEL_ORDER.indexOf(this.activeChannel);
+            const nextIdx = (curIdx + step + 4) % 4;
+            this.alignToChannel(CHANNEL_ORDER[nextIdx]);
+            this.targetStarWheelAngle += step * (Math.PI / 2);
+            this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
+            this.isConstellationAligned = false;
+            this.pressure = Math.min(100, this.pressure + controlledGain);
+          }
+
+          if (this.pressure >= 98) {
+            this.pressureLocked = true;
+          }
+        }
       }
 
       if (this.input.consumePulse()) {
@@ -677,7 +695,11 @@
       const delta = shortestAngleDelta(this.gateAngle, this.targetGateAngle);
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
-      this.pressure = Math.max(0, this.pressure - 8 * dt);
+      this.rotationCooldown = Math.max(0, this.rotationCooldown - dt);
+      this.pressure = Math.max(0, this.pressure - 10 * dt);
+      if (this.pressureLocked && this.pressure <= 70) {
+        this.pressureLocked = false;
+      }
 
       if (this.pressure >= 75) {
         this.pressureWarnTimer -= dt;
