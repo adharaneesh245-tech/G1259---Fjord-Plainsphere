@@ -123,6 +123,7 @@
       this.constellationIndex = 0;
       this.currentConstellation = CONFIG.CONSTELLATIONS[0];
       this.isConstellationAligned = false;
+      this.constellationReveal = null;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -669,6 +670,13 @@
       // Check whether the rotating star-wheel mask matches the required constellation position
       this._checkStarAlignment();
 
+      if (this.constellationReveal) {
+        this.constellationReveal.timer += dt;
+        if (this.constellationReveal.timer >= this.constellationReveal.duration) {
+          this.constellationReveal = null;
+        }
+      }
+
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       }
@@ -835,6 +843,13 @@
         this.sfx.rune();
         this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 138, `${this.currentConstellation.name} +${bonus}`, '#ffe89e');
         this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#9cfcff', 18, 170);
+
+        this.constellationReveal = {
+          constellation: this.currentConstellation,
+          angle: this.starWheelAngle,
+          timer: 0,
+          duration: 1.35,
+        };
 
         this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
         this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];

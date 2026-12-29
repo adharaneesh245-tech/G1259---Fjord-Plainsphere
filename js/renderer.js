@@ -172,6 +172,11 @@
         this._drawTargetConstellationPanel(ctx, world.currentConstellation, world.wheelStep || 0, world.time || 0);
       }
 
+      // 5c. Glowing Constellation Reveal Animation on alignment
+      if (world.constellationReveal) {
+        this._drawConstellationReveal(ctx, world.constellationReveal, world.time || 0);
+      }
+
       // 6. Resonance Pulse Shockwave traveling down all 4 channels
       if (world.pulseActive) {
         this._drawPulseWave(ctx, world.pulseRadius, world.pulseAlpha);
@@ -914,6 +919,34 @@
       ctx.fillStyle = '#ffe89e';
       ctx.font = '600 12px system-ui, sans-serif';
       ctx.fillText(constellation.name.toUpperCase(), 0, boxR + 28);
+
+      ctx.restore();
+    }
+
+    _drawConstellationReveal(ctx, reveal, t) {
+      const p = Math.min(1, reveal.timer / reveal.duration);
+      const fade = p < 0.2 ? p / 0.2 : Math.max(0, 1 - (p - 0.2) / 0.8);
+      const scale = 1 + p * 0.28;
+      const radius = (M.BASIN_RADIUS + 18) * scale;
+
+      ctx.save();
+      ctx.translate(M.CENTER_X, M.CENTER_Y);
+      ctx.globalAlpha = fade;
+
+      // Expanding golden-aqua halo ring
+      ctx.strokeStyle = 'rgba(255, 232, 158, 0.85)';
+      ctx.lineWidth = 3 * (1 - p * 0.5);
+      ctx.shadowColor = '#ffe89e';
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(0, 0, M.BASIN_RADIUS + p * 85, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Revealed constellation with intense glow and star flares
+      ctx.save();
+      ctx.rotate(reveal.angle);
+      this._drawConstellationGlyph(ctx, reveal.constellation, radius, t, '#ffe89e');
+      ctx.restore();
 
       ctx.restore();
     }
