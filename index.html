@@ -15,48 +15,111 @@
       </div>
       <div class="bar-actions">
         <span id="state-badge" class="state-badge" title="Current game state">MENU</span>
-        <button id="btn-debug" class="icon-btn" type="button" title="Toggle diagnostics (F3)" aria-pressed="false">HUD</button>
+        <button id="btn-debug" class="icon-btn" type="button" title="Toggle diagnostics (F3)" aria-pressed="false">DIAG</button>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle audio (M)" aria-pressed="false">SFX ON</button>
         <button id="btn-pause" class="icon-btn" type="button" title="Pause game (P / Esc)" hidden>PAUSE</button>
       </div>
     </header>
 
     <main class="stage-wrap">
-      <canvas id="game-canvas" width="1280" height="720" aria-label="Fjord Plain sphere 2D game canvas">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Fjord Plain sphere single-screen game canvas">
         Your browser does not support the HTML5 Canvas element.
       </canvas>
 
-      <!-- Live HUD during gameplay -->
+      <!-- Single-Screen Gameplay HUD Overlay -->
       <div id="hud-overlay" class="hud-overlay" hidden>
-        <div class="hud-group">
-          <div class="hud-card">
-            <span class="hud-label">SCORE</span>
-            <span id="hud-score" class="hud-value">0</span>
+        <!-- Top Row: Score, Realm/Wave, Integrity -->
+        <div class="hud-top-row">
+          <div class="hud-group">
+            <div class="hud-card">
+              <span class="hud-label">SCORE</span>
+              <span id="hud-score" class="hud-value">0</span>
+            </div>
+            <div class="hud-card">
+              <span class="hud-label">RUNES</span>
+              <span id="hud-runes" class="hud-value">0</span>
+            </div>
+            <div class="hud-card hud-combo-card">
+              <span class="hud-label">COMBO</span>
+              <span id="hud-combo" class="hud-value hud-value-amber">x1</span>
+            </div>
+            <div class="hud-card hud-best-card">
+              <span class="hud-label">BEST</span>
+              <span id="hud-best" class="hud-value">0</span>
+            </div>
           </div>
-          <div class="hud-card">
-            <span class="hud-label">RUNES</span>
-            <span id="hud-runes" class="hud-value">0</span>
+
+          <div class="hud-center-badge">
+            <div class="realm-row">
+              <span id="hud-level" class="realm-name">Frostmere Flats</span>
+              <span class="realm-sep" aria-hidden="true">•</span>
+              <span id="hud-wave" class="wave-tag">WAVE 1</span>
+            </div>
+            <div class="channel-indicators" aria-label="Active channel alerts">
+              <span id="ind-N" class="ch-ind">N</span>
+              <span id="ind-E" class="ch-ind">E</span>
+              <span id="ind-S" class="ch-ind">S</span>
+              <span id="ind-W" class="ch-ind">W</span>
+            </div>
           </div>
-          <div class="hud-card">
-            <span class="hud-label">BEST</span>
-            <span id="hud-best" class="hud-value">0</span>
-          </div>
-          <div class="hud-card hud-level-card">
-            <span class="hud-label">REALM</span>
-            <span id="hud-level" class="hud-value hud-value-sm">Frostmere Flats</span>
+
+          <div class="hud-group">
+            <div class="hud-card hud-integrity">
+              <span class="hud-label">CORE INTEGRITY</span>
+              <div id="hud-lives" class="lives-row" aria-label="Remaining integrity"></div>
+            </div>
           </div>
         </div>
-        <div class="hud-group">
-          <div class="hud-card hud-integrity">
-            <span class="hud-label">SPHERE INTEGRITY</span>
-            <div id="hud-lives" class="lives-row" aria-label="Remaining integrity"></div>
+
+        <!-- Bottom Row: Player Channel Controls + Pulse Energy Deck -->
+        <div class="hud-bottom-row">
+          <div class="control-deck" aria-label="Player channel controls">
+            <span class="deck-label">CHANNEL GATE</span>
+            <div class="dpad-grid">
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button id="ctrl-N" class="dpad-btn" type="button" data-dir="N" aria-label="Align North channel">
+                <strong>N</strong><small>W / ↑</small>
+              </button>
+              <span class="dpad-spacer" aria-hidden="true"></span>
+
+              <button id="ctrl-W" class="dpad-btn" type="button" data-dir="W" aria-label="Align West channel">
+                <strong>W</strong><small>A / ←</small>
+              </button>
+              <div class="dpad-core" aria-hidden="true"></div>
+              <button id="ctrl-E" class="dpad-btn" type="button" data-dir="E" aria-label="Align East channel">
+                <strong>E</strong><small>D / →</small>
+              </button>
+
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button id="ctrl-S" class="dpad-btn" type="button" data-dir="S" aria-label="Align South channel">
+                <strong>S</strong><small>S / ↓</small>
+              </button>
+              <span class="dpad-spacer" aria-hidden="true"></span>
+            </div>
+            <span class="deck-hint">Click any channel or press <kbd>Q</kbd>/<kbd>E</kbd></span>
+          </div>
+
+          <div class="pulse-deck" aria-label="Resonance pulse gauge">
+            <div class="pulse-header">
+              <span class="deck-label">RESONANCE PULSE</span>
+              <span id="hud-flow" class="flow-tag">FLOW 122</span>
+            </div>
+            <div class="pulse-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hud-pulse-bar-wrap">
+              <div id="hud-pulse-fill" class="pulse-bar-fill"></div>
+            </div>
+            <div class="pulse-footer">
+              <span id="hud-pulse-pct" class="pulse-pct">0%</span>
+              <button id="btn-pulse" class="pulse-btn" type="button" disabled>
+                <span>PULSE</span>
+                <kbd>SPACE</kbd>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Main Menu Overlay (Icy Adventure Theme) -->
       <section id="overlay-menu" class="state-overlay menu-overlay" role="dialog" aria-labelledby="menu-title">
-        <!-- Decorative ambient frost crystals -->
         <div class="frost-corner frost-tl" aria-hidden="true"></div>
         <div class="frost-corner frost-tr" aria-hidden="true"></div>
         <div class="frost-corner frost-bl" aria-hidden="true"></div>
@@ -88,7 +151,7 @@
 
           <p class="eyebrow">✦ NORDIC ICE ADVENTURE ✦</p>
           <h1 id="menu-title" class="panel-title hero-title">Fjord Plain sphere</h1>
-          <p class="hero-tagline">Roll beyond the glacier’s edge. Gather ancient amber runes beneath the aurora.</p>
+          <p class="hero-tagline">Command the central plainsphere machine guarding four narrow frozen fjord channels.</p>
 
           <div class="active-level-pill" aria-live="polite">
             <span class="pill-dot" aria-hidden="true"></span>
@@ -129,32 +192,32 @@
         <div id="menu-view-instructions" class="panel ice-panel sub-panel" hidden>
           <p class="eyebrow">✦ FIELD GUIDE ✦</p>
           <h2 class="panel-title sub-title">Instructions</h2>
-          <p class="panel-desc">Steer your glowing plainsphere across frozen Nordic ridges while dodging jagged frost spires.</p>
+          <p class="panel-desc">Rotate the central plainsphere gate to meet runes and frost spires entering along the North, East, South, and West narrow fjord channels.</p>
 
           <div class="guide-grid">
             <div class="guide-card">
               <span class="guide-badge guide-rune" aria-hidden="true">◆</span>
               <div>
                 <h3>Amber Runes</h3>
-                <p>Collect drifting shards for <strong>+100 pts</strong> (scaled by realm multiplier). They pull closer when you near them.</p>
+                <p>Align the gate to catch runes for <strong>+100 pts</strong> × combo and <strong>+25% Pulse</strong> energy.</p>
               </div>
             </div>
             <div class="guide-card">
               <span class="guide-badge guide-spire" aria-hidden="true">▲</span>
               <div>
                 <h3>Frost Spires</h3>
-                <p>Leap clear of icy stalagmites. Each collision fractures <strong>1 integrity pip</strong> and grants brief invulnerability.</p>
+                <p>Block incoming spires with the gate to shatter them for <strong>+25 pts</strong>. Unguarded hits fracture 1 integrity orb.</p>
               </div>
             </div>
           </div>
 
           <div class="controls-grid" aria-label="Controls">
-            <div class="control-chip"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd><span>Steer</span></div>
-            <div class="control-chip"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump</span></div>
+            <div class="control-chip"><kbd>W</kbd>/<kbd>↑</kbd> <kbd>D</kbd>/<kbd>→</kbd> <kbd>S</kbd>/<kbd>↓</kbd> <kbd>A</kbd>/<kbd>←</kbd><span>Align Channel</span></div>
+            <div class="control-chip"><kbd>Q</kbd> / <kbd>E</kbd><span>Rotate CCW / CW</span></div>
+            <div class="control-chip"><kbd>Space</kbd><span>Resonance Pulse</span></div>
+            <div class="control-chip"><kbd>Click</kbd><span>Aim Channel</span></div>
             <div class="control-chip"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause / Back</span></div>
-            <div class="control-chip"><kbd>M</kbd><span>Toggle SFX</span></div>
             <div class="control-chip"><kbd>F3</kbd><span>Diagnostics</span></div>
-            <div class="control-chip"><kbd>Enter</kbd><span>Quick Start</span></div>
           </div>
 
           <div class="panel-actions">
@@ -167,7 +230,7 @@
         <div id="menu-view-levels" class="panel ice-panel sub-panel level-panel" hidden>
           <p class="eyebrow">✦ EXPEDITION REALMS ✦</p>
           <h2 class="panel-title sub-title">Level Selection</h2>
-          <p class="panel-desc">Choose an icy frontier. The fjord backdrop updates live to preview each realm.</p>
+          <p class="panel-desc">Choose an icy frontier. The northern sky and narrow fjord backdrop update live to preview each realm.</p>
 
           <div id="level-grid" class="level-grid" role="radiogroup" aria-label="Select level"></div>
 
@@ -188,7 +251,7 @@
           <p class="eyebrow">✦ FAREWELL ✦</p>
           <h2 class="panel-title sub-title">Leaving the Fjord?</h2>
           <p id="exit-message" class="panel-desc">
-            Your best score is safely saved locally. You can close this browser tab anytime, or return to the icy plains.
+            Your best score is safely saved locally. You can close this browser tab anytime, or return to the central plainsphere.
           </p>
           <div class="panel-actions">
             <button id="btn-exit-confirm" class="ice-btn ice-btn-exit btn-compact" type="button">Close Game</button>
@@ -202,7 +265,7 @@
         <div class="panel ice-panel panel-compact">
           <p class="eyebrow">✦ FROZEN IN TIME ✦</p>
           <h2 id="paused-title" class="panel-title sub-title">Paused</h2>
-          <p class="panel-desc">The simulation loop is suspended. Resume when you are ready to continue.</p>
+          <p class="panel-desc">The plainsphere machine is suspended. Resume when you are ready to defend the channels.</p>
           <div class="panel-actions">
             <button id="btn-resume" class="ice-btn ice-btn-primary btn-compact" type="button">Resume</button>
             <button id="btn-restart-paused" class="secondary-btn" type="button">Restart</button>
@@ -214,8 +277,8 @@
       <!-- Game Over Overlay -->
       <section id="overlay-gameover" class="state-overlay" role="dialog" aria-labelledby="gameover-title" hidden>
         <div class="panel ice-panel panel-compact">
-          <p class="eyebrow">✦ SHATTERED IN FROST ✦</p>
-          <h2 id="gameover-title" class="panel-title sub-title">Sphere Shattered</h2>
+          <p class="eyebrow">✦ CORE SHATTERED ✦</p>
+          <h2 id="gameover-title" class="panel-title sub-title">Plainsphere Frozen</h2>
           <div class="stats-row">
             <div class="stat-box">
               <span class="stat-label">SCORE</span>
@@ -236,15 +299,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Touch Controls (shown on coarse pointers / narrow viewports) -->
-      <div id="touch-controls" class="touch-controls" aria-label="Touch controls" hidden>
-        <div class="touch-cluster">
-          <button id="touch-left" class="touch-btn" type="button" aria-label="Move left">◀</button>
-          <button id="touch-right" class="touch-btn" type="button" aria-label="Move right">▶</button>
-        </div>
-        <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲</button>
-      </div>
     </main>
   </div>
 

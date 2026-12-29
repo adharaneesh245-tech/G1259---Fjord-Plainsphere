@@ -2,7 +2,15 @@
   'use strict';
 
   const { CONFIG, GameState, StateManager, InputHandler, Renderer } = global.Fjord;
-  const VW = CONFIG.VIRTUAL_WIDTH;
+  const M = CONFIG.MACHINE;
+  const CHANNELS = CONFIG.CHANNELS;
+  const CHANNEL_ORDER = ['N', 'E', 'S', 'W'];
+
+  function shortestAngleDelta(from, to) {
+    let diff = ((to - from + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
 
   class SoundFX {
     constructor() {
@@ -46,21 +54,30 @@
       osc.stop(now + duration);
     }
 
-    jump() {
-      this.playTone(250, 480, 0.14, 'triangle', 0.07);
+    rotate() {
+      this.playTone(320, 410, 0.06, 'sine', 0.035);
     }
 
     rune() {
-      this.playTone(580, 920, 0.16, 'sine', 0.08);
-      setTimeout(() => this.playTone(880, 1240, 0.14, 'sine', 0.05), 55);
+      this.playTone(580, 920, 0.14, 'sine', 0.075);
+      setTimeout(() => this.playTone(880, 1240, 0.12, 'sine', 0.05), 50);
+    }
+
+    block() {
+      this.playTone(420, 260, 0.1, 'triangle', 0.065);
+    }
+
+    pulse() {
+      this.playTone(220, 680, 0.34, 'sine', 0.09);
+      setTimeout(() => this.playTone(520, 1180, 0.28, 'triangle', 0.05), 60);
     }
 
     hit() {
-      this.playTone(190, 65, 0.24, 'sawtooth', 0.09);
+      this.playTone(185, 62, 0.24, 'sawtooth', 0.09);
     }
 
     gameOver() {
-      this.playTone(260, 120, 0.38, 'triangle', 0.09);
+      this.playTone(260, 110, 0.4, 'triangle', 0.09);
     }
   }
 
@@ -83,40 +100,55 @@
       this.fpsTimer = 0;
       this.fpsFrames = 0;
 
-      // World & level state
+      // Realm, menu, & progression state
       this.levels = CONFIG.LEVELS;
       this.currentLevel = this._loadSelectedLevel();
       this.menuView = 'home';
       this.time = 0;
-      this.scroll = 0;
-      this.scrollSpeed = this.currentLevel.scrollSpeed;
       this.score = 0;
       this.runesCollected = 0;
-      this.lives = CONFIG.PLAYER.MAX_LIVES;
+      this.combo = 1;
+      this.wave = 1;
+      this.lives = M.MAX_LIVES;
       this.bestScore = this._loadBestScore();
       this.showDebug = false;
+
+      // Central Plainsphere machine state
+      this.activeChannel = 'N';
+      this.gateAngle = -Math.PI / 2;
+      this.targetGateAngle = -Math.PI / 2;
+      this.invulnTimer = 0;
+      this.pulseCharge = 0;
+      this.pulseActive = false;
+      this.pulseTimer = 0;
+      this.pulseRadius = 0;
+      this.pulseAlpha = 0;
+
+      // Dynamic fjord channel simulation
+      this.flowSpeed = this.currentLevel.flowSpeed;
+      this.spawnTimer = 0.9;
+      this.objects = [];
+      this.particles = [];
+      this.floatingTexts = [];
+      this.channelAlerts = { N: null, E: null, S: null, W: null };
 
       // Camera shake
       this.shakeMag = 0;
       this.shakeX = 0;
       this.shakeY = 0;
 
-      // Entities
-      this.player = this._createPlayer();
-      this.runes = [];
-      this.hazards = [];
-      this.particles = [];
-      this.floatingTexts = [];
-      this.runeSpawnTimer = 1.1;
-      this.hazardSpawnTimer = 1.8;
-
       this._onResize = () => this.renderer.resize();
+      this._onCanvasPointerDown = this._onCanvasPointerDown.bind(this);
       this._loop = this._loop.bind(this);
 
       this._registerStates();
       this._renderLevelCards();
       this._bindUI();
       this._syncUI();
+    }
+
+    _getChannelById(id) {
+      return CHANNELS.find((ch) => ch.id === id) || CHANNELS[0];
     }
 
     _loadSelectedLevel() {
@@ -137,14 +169,30 @@
       }
     }
 
+    _loadBestScore() {
+      try {
+        const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+        const parsed = parseInt(raw, 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    _saveBestScore(val) {
+      try {
+        localStorage.setItem(CONFIG.STORAGE_KEY, String(val));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     selectLevel(levelId) {
       const found = this.levels.find((lvl) => lvl.id === levelId);
       if (!found) return;
       this.currentLevel = found;
       this._saveSelectedLevel(found.id);
-      if (this.stateManager.is(GameState.MENU)) {
-        this.scrollSpeed = found.scrollSpeed * 0.45;
-      }
+      this.flowSpeed = found.flowSpeed;
       this._updateLevelCardsSelection();
       this._syncMenuMeta();
     }
@@ -153,7 +201,7 @@
       this.menuView = view;
       if (this.ui.exitMessage && view === 'exit') {
         this.ui.exitMessage.textContent =
-          'Your best score is safely saved locally. You can close this browser tab anytime, or return to the icy plains.';
+          'Your best score is safely saved locally. You can close this browser tab anytime, or return to the central plainsphere.';
       }
       this._syncMenuViews();
     }
@@ -171,7 +219,7 @@
         card.setAttribute('role', 'radio');
 
         const skyGrad = `linear-gradient(180deg, ${lvl.palette.skyTop} 0%, ${lvl.palette.skyMid} 55%, ${lvl.palette.skyHorizon} 100%)`;
-        const ridgeColor = lvl.palette.plainTop;
+        const ridgeColor = lvl.palette.cliffTop;
 
         card.innerHTML = `
           <div class="level-preview" style="background: ${skyGrad};">
@@ -246,61 +294,15 @@
       }
     }
 
-    _createPlayer() {
-      const startX = CONFIG.PLAYER.START_X;
-      const startY = this.getTerrainY(startX) - CONFIG.PLAYER.RADIUS;
-      return {
-        x: startX,
-        y: startY,
-        vx: 0,
-        vy: 0,
-        radius: CONFIG.PLAYER.RADIUS,
-        groundY: startY + CONFIG.PLAYER.RADIUS,
-        grounded: true,
-        coyoteTimer: 0,
-        jumpBufferTimer: 0,
-        rotation: 0,
-        scaleX: 1,
-        scaleY: 1,
-        invulnTimer: 0,
-        trail: [],
-      };
-    }
-
-    _loadBestScore() {
-      try {
-        const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
-        const parsed = parseInt(raw, 10);
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-      } catch {
-        return 0;
-      }
-    }
-
-    _saveBestScore(val) {
-      try {
-        localStorage.setItem(CONFIG.STORAGE_KEY, String(val));
-      } catch {
-        // Ignore storage errors (e.g. private browsing restrictions)
-      }
-    }
-
-    getTerrainY(screenX) {
-      const wx = screenX + this.scroll;
-      const amp = this.currentLevel ? this.currentLevel.hillAmp : 26;
-      const ripple = this.currentLevel ? this.currentLevel.hillRipple : 11;
-      return (
-        CONFIG.GROUND_BASE_Y +
-        Math.sin(wx * 0.0028) * amp +
-        Math.cos(wx * 0.0067) * ripple
-      );
-    }
-
     _registerStates() {
       this.stateManager.register(GameState.MENU, {
         onEnter: () => {
           this.menuView = 'home';
-          this.scrollSpeed = this.currentLevel.scrollSpeed * 0.45;
+          this.objects = [];
+          this.particles = [];
+          this.floatingTexts = [];
+          this.pulseActive = false;
+          this.channelAlerts = { N: null, E: null, S: null, W: null };
           this.input.clearOneShots();
         },
       });
@@ -362,45 +364,51 @@
           this.setMenuView('exit');
         });
       }
-      if (ui.btnInstructionsBack) {
-        ui.btnInstructionsBack.addEventListener('click', () => this.setMenuView('home'));
-      }
-      if (ui.btnLevelsBack) {
-        ui.btnLevelsBack.addEventListener('click', () => this.setMenuView('home'));
-      }
-      if (ui.btnExitCancel) {
-        ui.btnExitCancel.addEventListener('click', () => this.setMenuView('home'));
-      }
-      if (ui.btnExitConfirm) {
-        ui.btnExitConfirm.addEventListener('click', () => this.handleExitConfirm());
+      if (ui.btnInstructionsBack) ui.btnInstructionsBack.addEventListener('click', () => this.setMenuView('home'));
+      if (ui.btnLevelsBack) ui.btnLevelsBack.addEventListener('click', () => this.setMenuView('home'));
+      if (ui.btnExitCancel) ui.btnExitCancel.addEventListener('click', () => this.setMenuView('home'));
+      if (ui.btnExitConfirm) ui.btnExitConfirm.addEventListener('click', () => this.handleExitConfirm());
+
+      if (ui.btnResume) ui.btnResume.addEventListener('click', () => this.resumeGame());
+      if (ui.btnRestartPaused) ui.btnRestartPaused.addEventListener('click', () => this.restartGame());
+      if (ui.btnMenuPaused) ui.btnMenuPaused.addEventListener('click', () => this.returnToMenu());
+      if (ui.btnRetry) ui.btnRetry.addEventListener('click', () => this.restartGame());
+      if (ui.btnMenuOver) ui.btnMenuOver.addEventListener('click', () => this.returnToMenu());
+      if (ui.btnPause) ui.btnPause.addEventListener('click', () => this.togglePause());
+      if (ui.btnDebug) ui.btnDebug.addEventListener('click', () => this.toggleDebug());
+      if (ui.btnMute) ui.btnMute.addEventListener('click', () => this.toggleMute());
+
+      // On-screen Player Channel Controls
+      for (const dir of CHANNEL_ORDER) {
+        const btn = ui[`ctrl${dir}`];
+        if (btn) {
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.sfx.unlock();
+            this.input.requestDirection(dir);
+          });
+        }
       }
 
-      if (ui.btnResume) {
-        ui.btnResume.addEventListener('click', () => this.resumeGame());
-      }
-      if (ui.btnRestartPaused) {
-        ui.btnRestartPaused.addEventListener('click', () => this.restartGame());
-      }
-      if (ui.btnMenuPaused) {
-        ui.btnMenuPaused.addEventListener('click', () => this.returnToMenu());
-      }
-      if (ui.btnRetry) {
-        ui.btnRetry.addEventListener('click', () => this.restartGame());
-      }
-      if (ui.btnMenuOver) {
-        ui.btnMenuOver.addEventListener('click', () => this.returnToMenu());
-      }
-      if (ui.btnPause) {
-        ui.btnPause.addEventListener('click', () => this.togglePause());
-      }
-      if (ui.btnDebug) {
-        ui.btnDebug.addEventListener('click', () => this.toggleDebug());
-      }
-      if (ui.btnMute) {
-        ui.btnMute.addEventListener('click', () => this.toggleMute());
+      if (ui.btnPulse) {
+        ui.btnPulse.addEventListener('click', () => {
+          this.sfx.unlock();
+          this.input.requestPulse();
+        });
       }
 
-      this.input.bindTouchButtons(ui.touchLeft, ui.touchRight, ui.touchJump);
+      this.canvas.addEventListener('pointerdown', this._onCanvasPointerDown);
+    }
+
+    _onCanvasPointerDown(event) {
+      if (!this.stateManager.is(GameState.PLAYING)) return;
+      this.sfx.unlock();
+      const dir = this.renderer.screenToChannel(event.clientX, event.clientY);
+      if (dir) {
+        this.input.requestDirection(dir);
+      } else if (this.pulseCharge >= M.PULSE_MAX_CHARGE) {
+        this.input.requestPulse();
+      }
     }
 
     start() {
@@ -418,6 +426,7 @@
         this.rafId = null;
       }
       this.input.detach();
+      this.canvas.removeEventListener('pointerdown', this._onCanvasPointerDown);
       window.removeEventListener('resize', this._onResize);
     }
 
@@ -469,22 +478,65 @@
     }
 
     resetRun() {
-      this.scroll = 0;
-      this.scrollSpeed = this.currentLevel.scrollSpeed;
       this.score = 0;
       this.runesCollected = 0;
-      this.lives = CONFIG.PLAYER.MAX_LIVES;
+      this.combo = 1;
+      this.wave = 1;
+      this.lives = M.MAX_LIVES;
+      this.activeChannel = 'N';
+      this.gateAngle = -Math.PI / 2;
+      this.targetGateAngle = -Math.PI / 2;
+      this.invulnTimer = 0;
+      this.pulseCharge = 0;
+      this.pulseActive = false;
+      this.pulseTimer = 0;
+      this.pulseRadius = 0;
+      this.pulseAlpha = 0;
+      this.flowSpeed = this.currentLevel.flowSpeed;
+      this.spawnTimer = 0.65;
+      this.objects = [];
+      this.particles = [];
+      this.floatingTexts = [];
+      this.channelAlerts = { N: null, E: null, S: null, W: null };
       this.shakeMag = 0;
       this.shakeX = 0;
       this.shakeY = 0;
-      this.runes = [];
-      this.hazards = [];
-      this.particles = [];
-      this.floatingTexts = [];
-      this.runeSpawnTimer = 0.85;
-      this.hazardSpawnTimer = 1.65;
-      this.player = this._createPlayer();
       this._updateLivesHUD();
+      this._updateLiveHUD();
+    }
+
+    alignToChannel(dir) {
+      if (dir === this.activeChannel) return;
+      this.activeChannel = dir;
+      this.targetGateAngle = this._getChannelById(dir).angle;
+      this.sfx.rotate();
+    }
+
+    triggerPulse() {
+      if (this.pulseCharge < M.PULSE_MAX_CHARGE || this.pulseActive) return;
+      this.pulseCharge = 0;
+      this.pulseActive = true;
+      this.pulseTimer = 0;
+      this.pulseRadius = M.CORE_RADIUS;
+      this.pulseAlpha = 1;
+      this.shakeMag = 9;
+      this.sfx.pulse();
+
+      // Clear every hazard and harvest every rune inside all 4 narrow fjord channels!
+      for (const obj of this.objects) {
+        const x = M.CENTER_X + obj.channel.dx * obj.dist;
+        const y = M.CENTER_Y + obj.channel.dy * obj.dist;
+        if (obj.type === 'rune') {
+          this._harvestRune(obj, x, y, true);
+        } else {
+          const pts = Math.round(CONFIG.BLOCK_SCORE * this.currentLevel.scoreMult);
+          this.score += pts;
+          this._spawnBurst(x, y, '#b6f2ff', 14, 210);
+          this._spawnFloatingText(x, y - 10, `+${pts}`, '#bcefff');
+        }
+      }
+      this.objects = [];
+      this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#9efcff', 28, 280);
     }
 
     _loop(timestamp) {
@@ -493,7 +545,6 @@
       const frameDt = Math.min(Math.max(rawDt, 0), CONFIG.MAX_FRAME_DT);
       this.lastDt = frameDt;
 
-      // Track smoothed FPS
       this.fpsFrames += 1;
       this.fpsTimer += frameDt;
       if (this.fpsTimer >= 0.4) {
@@ -502,20 +553,16 @@
         this.fpsTimer = 0;
       }
 
-      // Handle global one-shot inputs
       this._handleGlobalInput();
 
-      // Fixed-timestep simulation update
       this.accumulator += frameDt;
       while (this.accumulator >= CONFIG.FIXED_DT) {
         this._fixedUpdate(CONFIG.FIXED_DT);
         this.accumulator -= CONFIG.FIXED_DT;
       }
 
-      // Render current frame
       this.renderer.render(this._buildRenderWorld());
 
-      // Sync live HUD values when playing
       if (this.stateManager.is(GameState.PLAYING)) {
         this._updateLiveHUD();
       }
@@ -554,247 +601,197 @@
       this.stateManager.tick(dt);
       const state = this.stateManager.getState();
 
-      if (state === GameState.PAUSED) {
-        return;
-      }
+      if (state === GameState.PAUSED) return;
 
       this.time += dt;
 
       if (state === GameState.MENU) {
-        // Keep the fjord landscape gently drifting on the title screen
-        this.scroll += this.scrollSpeed * dt;
-        const p = this.player;
-        p.groundY = this.getTerrainY(p.x);
-        p.y = p.groundY - p.radius - 14 + Math.sin(this.time * 2.8) * 10;
-        p.rotation += dt * 1.9;
-        p.scaleX = 1;
-        p.scaleY = 1;
-        this._pushTrail(p);
-        this._updateParticles(dt);
+        // Gentle idle rotation of the central plainsphere gate on the menu backdrop
+        this.gateAngle += dt * 0.45;
+        const idx = Math.floor(((this.gateAngle + Math.PI * 2 + Math.PI / 4) % (Math.PI * 2)) / (Math.PI / 2));
+        this.activeChannel = ['E', 'S', 'W', 'N'][idx];
         return;
       }
 
       if (state === GameState.GAME_OVER) {
-        this.scroll += this.scrollSpeed * 0.14 * dt;
         this._updateShake(dt);
         this._updateParticles(dt);
         this._updateFloatingTexts(dt);
         return;
       }
 
-      // --- PLAYING state simulation ---
-      const lvl = this.currentLevel;
-      this.scrollSpeed = Math.min(
-        lvl.maxScrollSpeed,
-        this.scrollSpeed + lvl.scrollAccel * dt
-      );
-      this.scroll += this.scrollSpeed * dt;
-      this.score += this.scrollSpeed * CONFIG.DISTANCE_SCORE_RATE * lvl.scoreMult * dt;
+      // --- PLAYING state ---
+      // Read player direction / relative rotation / pulse inputs
+      const dir = this.input.consumeDirection();
+      if (dir) {
+        this.alignToChannel(dir);
+      }
 
-      this._updatePlayer(dt);
-      this._updateSpawners(dt);
-      this._updateRunes(dt);
-      this._updateHazards(dt);
+      const step = this.input.consumeStep();
+      if (step !== 0) {
+        const curIdx = CHANNEL_ORDER.indexOf(this.activeChannel);
+        const nextIdx = (curIdx + step + 4) % 4;
+        this.alignToChannel(CHANNEL_ORDER[nextIdx]);
+      }
+
+      if (this.input.consumePulse()) {
+        this.triggerPulse();
+      }
+
+      // Smoothly interpolate the rotating Plainsphere gate toward the chosen channel
+      const delta = shortestAngleDelta(this.gateAngle, this.targetGateAngle);
+      this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
+
+      if (this.invulnTimer > 0) {
+        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      }
+
+      // Expand active resonance pulse shockwave
+      if (this.pulseActive) {
+        this.pulseTimer += dt;
+        const p = this.pulseTimer / M.PULSE_DURATION;
+        this.pulseRadius = M.CORE_RADIUS + p * 560;
+        this.pulseAlpha = Math.max(0, 1 - p);
+        if (p >= 1) {
+          this.pulseActive = false;
+        }
+      }
+
+      // Spawn incoming objects along the 4 narrow fjord channels
+      this._updateSpawner(dt);
+      this._updateObjects(dt);
+      this._updateChannelAlerts();
       this._updateParticles(dt);
       this._updateFloatingTexts(dt);
       this._updateShake(dt);
     }
 
-    _updatePlayer(dt) {
-      const p = this.player;
-      const cfg = CONFIG.PLAYER;
-
-      // Horizontal steering with smooth damping
-      const axis = this.input.getHorizontalAxis();
-      if (axis !== 0) {
-        p.vx += axis * cfg.MOVE_ACCEL * dt;
-      } else {
-        p.vx *= Math.max(0, 1 - cfg.MOVE_DRAG * dt);
-      }
-      p.vx = Math.max(-cfg.MOVE_MAX_SPEED, Math.min(cfg.MOVE_MAX_SPEED, p.vx));
-      p.x += p.vx * dt;
-      p.x = Math.max(cfg.MIN_X, Math.min(cfg.MAX_X, p.x));
-
-      // Jump buffer & coyote time for responsive feel
-      if (this.input.consumeJump()) {
-        p.jumpBufferTimer = cfg.JUMP_BUFFER_TIME;
-      } else {
-        p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
-      }
-
-      if (p.grounded) {
-        p.coyoteTimer = cfg.COYOTE_TIME;
-      } else {
-        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
-      }
-
-      if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
-        p.vy = cfg.JUMP_VELOCITY;
-        p.grounded = false;
-        p.jumpBufferTimer = 0;
-        p.coyoteTimer = 0;
-        p.scaleX = 0.84;
-        p.scaleY = 1.22;
-        this.sfx.jump();
-        this._spawnBurst(p.x, p.y + p.radius, '#92f0e0', 10, 130);
-      }
-
-      // Gravity and terrain collision
-      const wasGrounded = p.grounded;
-      p.vy += cfg.GRAVITY * dt;
-      p.y += p.vy * dt;
-
-      p.groundY = this.getTerrainY(p.x);
-      if (p.y + p.radius >= p.groundY) {
-        p.y = p.groundY - p.radius;
-        if (!wasGrounded && p.vy > 220) {
-          p.scaleX = 1.22;
-          p.scaleY = 0.8;
-          this._spawnBurst(p.x, p.groundY, '#6fd4be', 6, 90);
-        }
-        p.vy = 0;
-        p.grounded = true;
-      } else {
-        p.grounded = false;
-      }
-
-      // Relax squash-and-stretch back to neutral sphere
-      p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
-      p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
-
-      // Roll rotation tracks forward scroll speed + player steering
-      p.rotation += ((this.scrollSpeed + p.vx * 0.5) / p.radius) * dt;
-
-      if (p.invulnTimer > 0) {
-        p.invulnTimer = Math.max(0, p.invulnTimer - dt);
-      }
-
-      this._pushTrail(p);
-    }
-
-    _pushTrail(player) {
-      player.trail.push({ x: player.x, y: player.y });
-      if (player.trail.length > CONFIG.PLAYER.TRAIL_LENGTH) {
-        player.trail.shift();
-      }
-      // Shift trail points backward with world scrolling
-      for (let i = 0; i < player.trail.length - 1; i++) {
-        player.trail[i].x -= this.scrollSpeed * CONFIG.FIXED_DT * 0.35;
-      }
-    }
-
-    _updateSpawners(dt) {
+    _updateSpawner(dt) {
       const lvl = this.currentLevel;
-      const pace = 1 - Math.min(0.35, (this.scrollSpeed - lvl.scrollSpeed) / 900);
+      this.spawnTimer -= dt;
+      if (this.spawnTimer > 0) return;
 
-      this.runeSpawnTimer -= dt;
-      if (this.runeSpawnTimer <= 0) {
-        const spawnX = VW + 80;
-        const groundY = this.getTerrainY(spawnX);
-        const arcOffset = Math.random() < 0.55 ? 60 + Math.random() * 85 : 38;
-        this.runes.push({
-          x: spawnX,
-          y: groundY - arcOffset,
-          radius: 15,
-          phase: Math.random() * Math.PI * 2,
-          collected: false,
-        });
-        this.runeSpawnTimer =
-          (lvl.runeMin + Math.random() * (lvl.runeMax - lvl.runeMin)) * pace;
-      }
+      const ch = CHANNELS[Math.floor(Math.random() * CHANNELS.length)];
+      const isHazard = Math.random() < lvl.hazardChance;
+      const startDist = Math.min(ch.length + M.BASIN_RADIUS - 28, ch.id === 'E' || ch.id === 'W' ? 560 : 340);
 
-      this.hazardSpawnTimer -= dt;
-      if (this.hazardSpawnTimer <= 0) {
-        const spawnX = VW + 110;
-        const height = (56 + Math.random() * 44) * lvl.hazardScale;
-        const width = 34 + Math.random() * 18;
-        this.hazards.push({
-          x: spawnX,
-          y: this.getTerrainY(spawnX),
-          width,
-          height,
-          phase: Math.random() * Math.PI * 2,
-          hit: false,
-        });
-        this.hazardSpawnTimer =
-          (lvl.hazardMin + Math.random() * (lvl.hazardMax - lvl.hazardMin)) * pace;
-      }
+      this.objects.push({
+        type: isHazard ? 'hazard' : 'rune',
+        channel: ch,
+        dist: startDist,
+        speed: this.flowSpeed * (isHazard ? 1.04 : 0.94),
+        radius: isHazard ? 17 : 15,
+        phase: Math.random() * Math.PI * 2,
+      });
+
+      const interval = Math.max(
+        lvl.minSpawnInterval,
+        lvl.spawnInterval - (this.wave - 1) * 0.08
+      );
+      this.spawnTimer = interval * (0.82 + Math.random() * 0.34);
     }
 
-    _updateRunes(dt) {
-      const p = this.player;
-      for (let i = this.runes.length - 1; i >= 0; i--) {
-        const r = this.runes[i];
-        r.x -= this.scrollSpeed * dt;
+    _updateObjects(dt) {
+      for (let i = this.objects.length - 1; i >= 0; i--) {
+        const obj = this.objects[i];
+        obj.dist -= obj.speed * dt;
 
-        // Slight magnetic pull when player gets close
-        const dx = p.x - r.x;
-        const dy = p.y - r.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 115 && dist > 1) {
-          const pull = (1 - dist / 115) * 280 * dt;
-          r.x += (dx / dist) * pull;
-          r.y += (dy / dist) * pull;
-        }
+        // Check gate interception radius
+        if (obj.dist <= M.GATE_RADIUS + 8 && obj.dist >= M.GATE_RADIUS - 16) {
+          const isAligned = obj.channel.id === this.activeChannel;
+          if (isAligned) {
+            const x = M.CENTER_X + obj.channel.dx * M.GATE_RADIUS;
+            const y = M.CENTER_Y + obj.channel.dy * M.GATE_RADIUS;
 
-        if (dist < p.radius + r.radius + 6) {
-          const pts = Math.round(CONFIG.RUNE_SCORE * this.currentLevel.scoreMult);
-          this.score += pts;
-          this.runesCollected += 1;
-          this.sfx.rune();
-          this._spawnBurst(r.x, r.y, '#ffd789', 14, 180);
-          this._spawnFloatingText(r.x, r.y - 16, `+${pts}`, '#ffe2a3');
-          this.runes.splice(i, 1);
-          continue;
-        }
+            if (obj.type === 'rune') {
+              this._harvestRune(obj, x, y, false);
+            } else {
+              const pts = Math.round(CONFIG.BLOCK_SCORE * this.currentLevel.scoreMult);
+              this.score += pts;
+              this.pulseCharge = Math.min(M.PULSE_MAX_CHARGE, this.pulseCharge + M.PULSE_PER_BLOCK);
+              this.sfx.block();
+              this._spawnBurst(x, y, '#b2f0ff', 14, 190);
+              this._spawnFloatingText(x, y - 14, `+${pts}`, '#c9f3ff');
+              this.shakeMag = Math.max(this.shakeMag, 3.2);
+            }
 
-        if (r.x < -80) {
-          this.runes.splice(i, 1);
-        }
-      }
-    }
-
-    _updateHazards(dt) {
-      const p = this.player;
-      for (let i = this.hazards.length - 1; i >= 0; i--) {
-        const h = this.hazards[i];
-        h.x -= this.scrollSpeed * dt;
-        h.y = this.getTerrainY(h.x);
-
-        // Forgiving triangular/narrow spire hitbox
-        if (!h.hit && p.invulnTimer <= 0) {
-          const hitHalfW = h.width * 0.34;
-          const hitTop = h.y - h.height * 0.86;
-          const closestX = Math.max(h.x - hitHalfW, Math.min(p.x, h.x + hitHalfW));
-          const closestY = Math.max(hitTop, Math.min(p.y, h.y));
-          const dx = p.x - closestX;
-          const dy = p.y - closestY;
-          if (dx * dx + dy * dy < (p.radius * 0.82) ** 2) {
-            h.hit = true;
-            this._damagePlayer(h.x, h.y - h.height * 0.5);
+            this.objects.splice(i, 1);
+            continue;
           }
         }
 
-        if (h.x < -100) {
-          this.hazards.splice(i, 1);
+        // Check central core impact
+        if (obj.dist <= M.CORE_RADIUS + 10) {
+          const x = M.CENTER_X + obj.channel.dx * obj.dist;
+          const y = M.CENTER_Y + obj.channel.dy * obj.dist;
+
+          if (obj.type === 'hazard') {
+            if (this.invulnTimer <= 0) {
+              this._damageCore(x, y);
+            } else {
+              this._spawnBurst(x, y, '#b6f0ff', 10, 140);
+            }
+          } else {
+            // Missed amber rune fades gently and resets combo
+            this.combo = 1;
+            this._spawnBurst(x, y, 'rgba(247, 190, 109, 0.7)', 6, 80);
+          }
+
+          this.objects.splice(i, 1);
         }
       }
     }
 
-    _damagePlayer(hitX, hitY) {
+    _harvestRune(obj, x, y, fromPulse) {
+      const pts = Math.round(CONFIG.RUNE_SCORE * this.currentLevel.scoreMult * this.combo);
+      this.score += pts;
+      this.runesCollected += 1;
+      if (!fromPulse) {
+        this.combo = Math.min(5, this.combo + 1);
+        this.pulseCharge = Math.min(M.PULSE_MAX_CHARGE, this.pulseCharge + M.PULSE_PER_RUNE);
+        this.sfx.rune();
+      }
+      this._spawnBurst(x, y, '#ffd884', 16, 190);
+      this._spawnFloatingText(x, y - 14, `+${pts}`, '#ffe5a8');
+
+      // Advance wave every RUNES_PER_WAVE runes collected
+      const newWave = 1 + Math.floor(this.runesCollected / CONFIG.RUNES_PER_WAVE);
+      if (newWave > this.wave) {
+        this.wave = newWave;
+        this.flowSpeed = Math.min(
+          this.currentLevel.maxFlowSpeed,
+          this.currentLevel.flowSpeed + (this.wave - 1) * this.currentLevel.waveSpeedStep
+        );
+        this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 76, `WAVE ${this.wave}`, '#9efcff');
+      }
+    }
+
+    _damageCore(x, y) {
       this.lives -= 1;
-      this.player.invulnTimer = CONFIG.PLAYER.INVULN_DURATION;
-      this.shakeMag = 10;
+      this.combo = 1;
+      this.invulnTimer = M.INVULN_DURATION;
+      this.shakeMag = 11;
       this.sfx.hit();
-      this._spawnBurst(hitX, hitY, '#b6f0ff', 18, 230);
-      this._spawnBurst(this.player.x, this.player.y, '#ff9c9c', 12, 190);
+      this._spawnBurst(x, y, '#ff9eb4', 20, 220);
+      this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#b6f0ff', 14, 180);
       this._updateLivesHUD();
 
       if (this.lives <= 0) {
         this.stateManager.setState(GameState.GAME_OVER);
-      } else {
-        this.player.vy = Math.min(this.player.vy, -360);
       }
+    }
+
+    _updateChannelAlerts() {
+      const alerts = { N: null, E: null, S: null, W: null };
+      for (const obj of this.objects) {
+        const id = obj.channel.id;
+        if (obj.type === 'hazard') {
+          alerts[id] = 'hazard';
+        } else if (alerts[id] !== 'hazard') {
+          alerts[id] = 'rune';
+        }
+      }
+      this.channelAlerts = alerts;
     }
 
     _spawnBurst(x, y, color, count, speed) {
@@ -805,10 +802,10 @@
           x,
           y,
           vx: Math.cos(angle) * mag,
-          vy: Math.sin(angle) * mag - 40,
-          size: 2.5 + Math.random() * 3.8,
-          life: 0.35 + Math.random() * 0.32,
-          maxLife: 0.67,
+          vy: Math.sin(angle) * mag,
+          size: 2.2 + Math.random() * 3.6,
+          life: 0.3 + Math.random() * 0.32,
+          maxLife: 0.62,
           color,
         });
       }
@@ -820,8 +817,8 @@
         y,
         text,
         color,
-        life: 0.75,
-        maxLife: 0.75,
+        life: 0.72,
+        maxLife: 0.72,
       });
     }
 
@@ -830,7 +827,8 @@
         const pt = this.particles[i];
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
-        pt.vy += 420 * dt;
+        pt.vx *= Math.max(0, 1 - dt * 3);
+        pt.vy *= Math.max(0, 1 - dt * 3);
         pt.life -= dt;
         if (pt.life <= 0) {
           this.particles.splice(i, 1);
@@ -841,7 +839,7 @@
     _updateFloatingTexts(dt) {
       for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
         const item = this.floatingTexts[i];
-        item.y -= 52 * dt;
+        item.y -= 44 * dt;
         item.life -= dt;
         if (item.life <= 0) {
           this.floatingTexts.splice(i, 1);
@@ -871,19 +869,24 @@
         snowWind: lvl.snowWind,
         snowSpeed: lvl.snowSpeed,
         time: this.time,
-        scroll: this.scroll,
-        scrollSpeed: this.scrollSpeed,
         fps: this.fps,
         lastDt: this.lastDt,
         showDebug: this.showDebug,
         shakeX: this.shakeX,
         shakeY: this.shakeY,
-        player: this.player,
-        runes: this.runes,
-        hazards: this.hazards,
+        wave: this.wave,
+        flowSpeed: this.flowSpeed,
+        activeChannel: this.activeChannel,
+        gateAngle: this.gateAngle,
+        invulnTimer: this.invulnTimer,
+        pulseCharge: this.pulseCharge,
+        pulseActive: this.pulseActive,
+        pulseRadius: this.pulseRadius,
+        pulseAlpha: this.pulseAlpha,
+        channelAlerts: this.channelAlerts,
+        objects: this.objects,
         particles: this.particles,
         floatingTexts: this.floatingTexts,
-        getTerrainY: (x) => this.getTerrainY(x),
       };
     }
 
@@ -911,11 +914,6 @@
         ui.btnPause.textContent = state === GameState.PAUSED ? 'RESUME' : 'PAUSE';
       }
 
-      const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      if (ui.touchControls) {
-        ui.touchControls.hidden = !isTouch || state !== GameState.PLAYING;
-      }
-
       if (ui.menuBest) ui.menuBest.textContent = String(this.bestScore);
       if (ui.finalScore) ui.finalScore.textContent = String(Math.floor(this.score));
       if (ui.finalRunes) ui.finalRunes.textContent = String(this.runesCollected);
@@ -929,17 +927,49 @@
       const { ui } = this;
       if (ui.hudScore) ui.hudScore.textContent = String(Math.floor(this.score));
       if (ui.hudRunes) ui.hudRunes.textContent = String(this.runesCollected);
+      if (ui.hudCombo) ui.hudCombo.textContent = `x${this.combo}`;
       if (ui.hudBest) {
         ui.hudBest.textContent = String(Math.max(this.bestScore, Math.floor(this.score)));
+      }
+      if (ui.hudWave) ui.hudWave.textContent = `WAVE ${this.wave}`;
+      if (ui.hudFlow) ui.hudFlow.textContent = `FLOW ${Math.round(this.flowSpeed)}`;
+
+      // Pulse meter & button
+      const pct = Math.round(Math.min(100, (this.pulseCharge / M.PULSE_MAX_CHARGE) * 100));
+      const ready = pct >= 100;
+      if (ui.hudPulseFill) {
+        ui.hudPulseFill.style.width = `${pct}%`;
+        ui.hudPulseFill.classList.toggle('ready', ready);
+      }
+      if (ui.hudPulseBarWrap) ui.hudPulseBarWrap.setAttribute('aria-valuenow', String(pct));
+      if (ui.hudPulsePct) ui.hudPulsePct.textContent = ready ? 'READY!' : `${pct}%`;
+      if (ui.btnPulse) {
+        ui.btnPulse.disabled = !ready;
+        ui.btnPulse.classList.toggle('ready', ready);
+      }
+
+      // Highlight active gate & incoming channel warnings
+      for (const dir of CHANNEL_ORDER) {
+        const ind = ui[`ind${dir}`];
+        if (ind) {
+          const alert = this.channelAlerts[dir];
+          ind.classList.toggle('active', this.activeChannel === dir);
+          ind.classList.toggle('warn-hazard', alert === 'hazard');
+          ind.classList.toggle('warn-rune', alert === 'rune');
+        }
+        const ctrl = ui[`ctrl${dir}`];
+        if (ctrl) {
+          ctrl.classList.toggle('active', this.activeChannel === dir);
+        }
       }
     }
 
     _updateLivesHUD() {
       const container = this.ui.hudLives;
       if (!container) return;
-      if (container.children.length !== CONFIG.PLAYER.MAX_LIVES) {
+      if (container.children.length !== M.MAX_LIVES) {
         container.innerHTML = '';
-        for (let i = 0; i < CONFIG.PLAYER.MAX_LIVES; i++) {
+        for (let i = 0; i < M.MAX_LIVES; i++) {
           const pip = document.createElement('span');
           pip.className = 'life-pip';
           container.appendChild(pip);

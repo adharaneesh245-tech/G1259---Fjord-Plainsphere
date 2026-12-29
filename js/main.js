@@ -12,12 +12,31 @@
       btnDebug: document.getElementById('btn-debug'),
       btnMute: document.getElementById('btn-mute'),
       btnPause: document.getElementById('btn-pause'),
+
+      // Single-screen HUD
       hudOverlay: document.getElementById('hud-overlay'),
       hudScore: document.getElementById('hud-score'),
       hudRunes: document.getElementById('hud-runes'),
+      hudCombo: document.getElementById('hud-combo'),
       hudBest: document.getElementById('hud-best'),
       hudLevel: document.getElementById('hud-level'),
+      hudWave: document.getElementById('hud-wave'),
       hudLives: document.getElementById('hud-lives'),
+      hudFlow: document.getElementById('hud-flow'),
+      hudPulseBarWrap: document.getElementById('hud-pulse-bar-wrap'),
+      hudPulseFill: document.getElementById('hud-pulse-fill'),
+      hudPulsePct: document.getElementById('hud-pulse-pct'),
+      btnPulse: document.getElementById('btn-pulse'),
+
+      // Directional channel indicators & control deck
+      indN: document.getElementById('ind-N'),
+      indE: document.getElementById('ind-E'),
+      indS: document.getElementById('ind-S'),
+      indW: document.getElementById('ind-W'),
+      ctrlN: document.getElementById('ctrl-N'),
+      ctrlE: document.getElementById('ctrl-E'),
+      ctrlS: document.getElementById('ctrl-S'),
+      ctrlW: document.getElementById('ctrl-W'),
 
       // Overlays & menu sub-views
       overlayMenu: document.getElementById('overlay-menu'),
@@ -54,12 +73,6 @@
       finalScore: document.getElementById('final-score'),
       finalRunes: document.getElementById('final-runes'),
       finalBest: document.getElementById('final-best'),
-
-      // Touch controls
-      touchControls: document.getElementById('touch-controls'),
-      touchLeft: document.getElementById('touch-left'),
-      touchRight: document.getElementById('touch-right'),
-      touchJump: document.getElementById('touch-jump'),
     };
 
     const game = new window.Fjord.Game(canvas, ui);

@@ -4,9 +4,9 @@
   class InputHandler {
     constructor() {
       this.keys = new Set();
-      this.virtualLeft = false;
-      this.virtualRight = false;
-      this.jumpPressed = false;
+      this.directionQueue = null; // 'N' | 'E' | 'S' | 'W'
+      this.stepQueue = 0; // -1 (CCW) | +1 (CW)
+      this.pulsePressed = false;
       this.pausePressed = false;
       this.confirmPressed = false;
       this.debugPressed = false;
@@ -29,36 +29,14 @@
       window.removeEventListener('blur', this._onBlur);
     }
 
-    bindTouchButtons(leftBtn, rightBtn, jumpBtn) {
-      const bindHold = (el, onChange) => {
-        if (!el) return;
-        const start = (e) => {
-          e.preventDefault();
-          onChange(true);
-        };
-        const end = (e) => {
-          e.preventDefault();
-          onChange(false);
-        };
-        el.addEventListener('pointerdown', start);
-        el.addEventListener('pointerup', end);
-        el.addEventListener('pointercancel', end);
-        el.addEventListener('pointerleave', end);
-      };
-
-      bindHold(leftBtn, (active) => {
-        this.virtualLeft = active;
-      });
-      bindHold(rightBtn, (active) => {
-        this.virtualRight = active;
-      });
-
-      if (jumpBtn) {
-        jumpBtn.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          this.jumpPressed = true;
-        });
+    requestDirection(dir) {
+      if (dir === 'N' || dir === 'E' || dir === 'S' || dir === 'W') {
+        this.directionQueue = dir;
       }
+    }
+
+    requestPulse() {
+      this.pulsePressed = true;
     }
 
     _onKeyDown(event) {
@@ -80,19 +58,27 @@
 
       if (!isFirstPress) return;
 
-      if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
-        this.jumpPressed = true;
-      }
-      if (code === 'KeyP' || code === 'Escape') {
+      if (code === 'ArrowUp' || code === 'KeyW') {
+        this.directionQueue = 'N';
+      } else if (code === 'ArrowRight' || code === 'KeyD') {
+        this.directionQueue = 'E';
+      } else if (code === 'ArrowDown' || code === 'KeyS') {
+        this.directionQueue = 'S';
+      } else if (code === 'ArrowLeft' || code === 'KeyA') {
+        this.directionQueue = 'W';
+      } else if (code === 'KeyQ') {
+        this.stepQueue = -1;
+      } else if (code === 'KeyE') {
+        this.stepQueue = 1;
+      } else if (code === 'Space') {
+        this.pulsePressed = true;
+      } else if (code === 'KeyP' || code === 'Escape') {
         this.pausePressed = true;
-      }
-      if (code === 'Enter') {
+      } else if (code === 'Enter') {
         this.confirmPressed = true;
-      }
-      if (code === 'F3') {
+      } else if (code === 'F3') {
         this.debugPressed = true;
-      }
-      if (code === 'KeyM') {
+      } else if (code === 'KeyM') {
         this.mutePressed = true;
       }
     }
@@ -103,24 +89,23 @@
 
     _onBlur() {
       this.keys.clear();
-      this.virtualLeft = false;
-      this.virtualRight = false;
     }
 
-    getHorizontalAxis() {
-      let axis = 0;
-      if (this.keys.has('ArrowLeft') || this.keys.has('KeyA') || this.virtualLeft) {
-        axis -= 1;
-      }
-      if (this.keys.has('ArrowRight') || this.keys.has('KeyD') || this.virtualRight) {
-        axis += 1;
-      }
-      return axis;
+    consumeDirection() {
+      const dir = this.directionQueue;
+      this.directionQueue = null;
+      return dir;
     }
 
-    consumeJump() {
-      const value = this.jumpPressed;
-      this.jumpPressed = false;
+    consumeStep() {
+      const step = this.stepQueue;
+      this.stepQueue = 0;
+      return step;
+    }
+
+    consumePulse() {
+      const value = this.pulsePressed;
+      this.pulsePressed = false;
       return value;
     }
 
@@ -149,7 +134,9 @@
     }
 
     clearOneShots() {
-      this.jumpPressed = false;
+      this.directionQueue = null;
+      this.stepQueue = 0;
+      this.pulsePressed = false;
       this.pausePressed = false;
       this.confirmPressed = false;
     }
