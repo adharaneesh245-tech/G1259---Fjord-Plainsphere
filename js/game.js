@@ -125,7 +125,10 @@
       this.targetStarWheelAngle = 0;
       this.wheelStep = 0;
       this.constellationIndex = 0;
+      this.constellationsMatched = 0;
       this.currentConstellation = CONFIG.CONSTELLATIONS[0];
+      this.unlockedLevel = this._loadUnlockedLevel();
+      this.victory = false;
       this.isConstellationAligned = false;
       this.constellationReveal = null;
       this.skyPortals = [];
@@ -183,6 +186,16 @@
         localStorage.setItem(CONFIG.LEVEL_STORAGE_KEY, levelId);
       } catch {
         // Ignore storage errors
+      }
+    }
+
+    _loadUnlockedLevel() {
+      try {
+        const raw = localStorage.getItem('fjord_plainsphere_unlocked_v1');
+        const val = parseInt(raw, 10);
+        return Number.isFinite(val) && val >= 1 ? val : 1;
+      } catch (_) {
+        return 1;
       }
     }
 
@@ -949,8 +962,18 @@
         });
 
         this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
+        this.constellationsMatched += 1;
         this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
         this.isConstellationAligned = false;
+
+        if (this.currentLevel && this.currentLevel.index === 1 && this.constellationsMatched >= 3) {
+          this.unlockedLevel = Math.max(this.unlockedLevel, 2);
+          try {
+            localStorage.setItem('fjord_plainsphere_unlocked_v1', String(this.unlockedLevel));
+          } catch (_) {}
+          this.victory = true;
+          this.stateManager.setState(GameState.GAME_OVER);
+        }
         this._syncUI();
       }
     }
@@ -1066,7 +1089,13 @@
       }
       this._syncMenuMeta();
       if (ui.overlayPaused) ui.overlayPaused.hidden = state !== GameState.PAUSED;
-      if (ui.overlayGameOver) ui.overlayGameOver.hidden = state !== GameState.GAME_OVER;
+      if (ui.overlayGameOver) {
+        ui.overlayGameOver.hidden = state !== GameState.GAME_OVER;
+        const titleEl = ui.overlayGameOver.querySelector('h2');
+        if (titleEl) {
+          titleEl.textContent = this.victory ? 'LEVEL 1 COMPLETE! (LEVEL 2 UNLOCKED)' : 'CORE SHATTERED';
+        }
+      }
       if (ui.hudOverlay) {
         ui.hudOverlay.hidden = state !== GameState.PLAYING && state !== GameState.PAUSED;
       }
