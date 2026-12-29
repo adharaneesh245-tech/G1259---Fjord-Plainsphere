@@ -124,6 +124,10 @@
       this.starWheelAngle = 0;
       this.targetStarWheelAngle = 0;
       this.wheelStep = 0;
+      this.activeMachine = 0;
+      this.starWheelAngle2 = 0;
+      this.targetStarWheelAngle2 = 0;
+      this.wheelStep2 = 0;
       this.constellationIndex = 0;
       this.constellationsMatched = 0;
       this.currentConstellation = CONFIG.CONSTELLATIONS[0];
@@ -443,7 +447,19 @@
       const dy = vy - M.CENTER_Y;
       const dist = Math.hypot(dx, dy);
 
+      // In Level 2+, clicking the secondary Plainsphere machine selects & rotates it
+      if (this.currentLevel && this.currentLevel.index >= 2) {
+        const dx2 = vx - (M.CENTER_X + 270);
+        const dist2 = Math.hypot(dx2, dy);
+        if (dist2 <= M.BASIN_RADIUS * 0.72) {
+          this.activeMachine = 1;
+          this.input.stepQueue = dx2 >= 0 ? 1 : -1;
+          return;
+        }
+      }
+
       if (dist >= 28 && dist <= M.BASIN_RADIUS) {
+        this.activeMachine = 0;
         this.input.stepQueue = dx >= 0 ? 1 : -1;
         return;
       }
@@ -693,8 +709,13 @@
             const curIdx = CHANNEL_ORDER.indexOf(this.activeChannel);
             const nextIdx = (curIdx + step + 4) % 4;
             this.alignToChannel(CHANNEL_ORDER[nextIdx]);
-            this.targetStarWheelAngle += step * (Math.PI / 2);
-            this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
+            if (this.currentLevel && this.currentLevel.index >= 2 && this.activeMachine === 1) {
+              this.targetStarWheelAngle2 += step * (Math.PI / 2);
+              this.wheelStep2 = ((Math.round(this.targetStarWheelAngle2 / (Math.PI / 2)) % 4) + 4) % 4;
+            } else {
+              this.targetStarWheelAngle += step * (Math.PI / 2);
+              this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
+            }
             this.isConstellationAligned = false;
             this.pressure = Math.min(100, this.pressure + controlledGain);
           }
@@ -713,6 +734,7 @@
       const delta = shortestAngleDelta(this.gateAngle, this.targetGateAngle);
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
+      this.starWheelAngle2 += (this.targetStarWheelAngle2 - this.starWheelAngle2) * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.rotationCooldown = Math.max(0, this.rotationCooldown - dt);
       const ventRate = this.currentLevel && this.currentLevel.index === 1 ? 14 : 10;
       this.pressure = Math.max(0, this.pressure - ventRate * dt);
@@ -934,18 +956,25 @@
     _checkStarAlignment() {
       if (!this.currentConstellation || this.isConstellationAligned) return;
 
-      const isLevel2 = this.currentLevel && this.currentLevel.index === 2;
-      const targets = isLevel2 && this.secondaryConstellation
-        ? [this.currentConstellation, this.secondaryConstellation]
-        : [this.currentConstellation];
+      const isDualMachine = this.currentLevel && this.currentLevel.index >= 2 && this.secondaryConstellation;
+      let isAligned = false;
+      const matched = this.currentConstellation;
 
-      const matched = targets.find((c) => {
-        const targetAngle = c.targetStep * (Math.PI / 2);
+      if (isDualMachine) {
+        const diff1 = Math.abs(shortestAngleDelta(this.starWheelAngle, this.currentConstellation.targetStep * (Math.PI / 2)));
+        const diff2 = Math.abs(shortestAngleDelta(this.starWheelAngle2, this.secondaryConstellation.targetStep * (Math.PI / 2)));
+        isAligned =
+          this.wheelStep === this.currentConstellation.targetStep &&
+          this.wheelStep2 === this.secondaryConstellation.targetStep &&
+          diff1 < 0.08 &&
+          diff2 < 0.08;
+      } else {
+        const targetAngle = this.currentConstellation.targetStep * (Math.PI / 2);
         const angleDiff = Math.abs(shortestAngleDelta(this.starWheelAngle, targetAngle));
-        return this.wheelStep === c.targetStep && angleDiff < 0.08;
-      });
+        isAligned = this.wheelStep === this.currentConstellation.targetStep && angleDiff < 0.08;
+      }
 
-      if (matched) {
+      if (isAligned) {
         this.isConstellationAligned = true;
         const bonus = Math.round(CONFIG.CONSTELLATION_SCORE * this.combo * this.currentLevel.scoreMult);
         this.score += bonus;

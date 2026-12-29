@@ -172,6 +172,19 @@
       // 5. Central Plainsphere Machine (basin, brass dial, crystal core, rotating gate)
       this._drawPlainsphereMachine(ctx, world, pal);
 
+      // 5a. Second Independent Plainsphere Machine (Level 2+)
+      if (world.currentLevel && world.currentLevel.index >= 2) {
+        ctx.save();
+        ctx.translate(270, 0);
+        ctx.scale(0.68, 0.68);
+        ctx.translate(-M.CENTER_X * (1 - 1 / 0.68), -M.CENTER_Y * (1 - 1 / 0.68));
+        this._drawStarWheelMasks(ctx, M.BASIN_RADIUS, world.time || 0, world.pulseActive, world.starWheelAngle2 || 0);
+        if (world.secondaryConstellation) {
+          this._drawWheelConstellation(ctx, M.BASIN_RADIUS - 16, world.secondaryConstellation, world.starWheelAngle2 || 0, world.time || 0);
+        }
+        ctx.restore();
+      }
+
       // 5b. Target Constellation Pattern Preview
       if (world.currentConstellation) {
         const isL2 = world.currentLevel && world.currentLevel.index === 2;
