@@ -995,6 +995,45 @@
       }
     }
 
+    _drawPressureGauge(ctx, radius, pressure) {
+      const startA = Math.PI * 0.75;
+      const totalSpan = Math.PI * 1.5;
+      const p = Math.max(0, Math.min(1, pressure / 100));
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 5;
+
+      // Green zone (0% - 50%)
+      ctx.strokeStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, startA, startA + totalSpan * 0.5);
+      ctx.stroke();
+
+      // Yellow zone (50% - 80%)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, startA + totalSpan * 0.5, startA + totalSpan * 0.8);
+      ctx.stroke();
+
+      // Red zone (80% - 100%)
+      ctx.strokeStyle = '#f87171';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, startA + totalSpan * 0.8, startA + totalSpan);
+      ctx.stroke();
+
+      // Needle indicator
+      const needleA = startA + totalSpan * p;
+      ctx.strokeStyle = p >= 0.8 ? '#fca5a5' : p >= 0.5 ? '#fde68a' : '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(needleA) * (radius - 7), Math.sin(needleA) * (radius - 7));
+      ctx.lineTo(Math.cos(needleA) * (radius + 6), Math.sin(needleA) * (radius + 6));
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     _drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, invulnTimer, t, pulseActive) {
       const spinBoost = pulseActive ? 2.6 : 1.0;
 
@@ -1204,6 +1243,7 @@
 
       // 4. Central Rotating Mechanism (planetary gears, aiming gimbal arm, core orb)
       this._drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, world.invulnTimer, t, world.pulseActive);
+      this._drawPressureGauge(ctx, rCore + 12, world.pressure || 0);
 
       // 5. Player-Controlled Catcher / Shield Gate Arc
       const halfSpan = M.GATE_ARC_SPAN * 0.5;

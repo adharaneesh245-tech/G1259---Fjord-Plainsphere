@@ -125,6 +125,7 @@
       this.isConstellationAligned = false;
       this.constellationReveal = null;
       this.skyPortals = [];
+      this.pressure = 0;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -646,6 +647,9 @@
       // Read player direction / relative rotation / pulse inputs
       const dir = this.input.consumeDirection();
       if (dir) {
+        if (dir !== this.activeChannel) {
+          this.pressure = Math.min(100, this.pressure + 14);
+        }
         this.alignToChannel(dir);
       }
 
@@ -657,6 +661,7 @@
         this.targetStarWheelAngle += step * (Math.PI / 2);
         this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
         this.isConstellationAligned = false;
+        this.pressure = Math.min(100, this.pressure + 16);
       }
 
       if (this.input.consumePulse()) {
@@ -667,6 +672,7 @@
       const delta = shortestAngleDelta(this.gateAngle, this.targetGateAngle);
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
+      this.pressure = Math.max(0, this.pressure - 8 * dt);
 
       // Check whether the rotating star-wheel mask matches the required constellation position
       this._checkStarAlignment();
