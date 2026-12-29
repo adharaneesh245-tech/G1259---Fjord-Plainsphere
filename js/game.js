@@ -814,11 +814,14 @@
       const sizeSpec = sizes[Math.floor(Math.random() * sizes.length)];
       const pattern = patterns[Math.floor(Math.random() * patterns.length)];
 
+      const isL3 = lvl.index >= 3;
+      const speedBoost = isL3 ? 1.28 : 1.0;
+
       this.objects.push({
         type: isHazard ? 'hazard' : 'rune',
         channel: ch,
         dist: startDist,
-        speed: this.flowSpeed * (isHazard ? sizeSpec.speedMult : 0.94),
+        speed: this.flowSpeed * (isHazard ? sizeSpec.speedMult * speedBoost : 0.94),
         radius: isHazard ? sizeSpec.radius : 15,
         size: isHazard ? sizeSpec.name : 'medium',
         pattern: isHazard ? pattern : 'steady',
@@ -957,6 +960,7 @@
       if (!this.currentConstellation || this.isConstellationAligned) return;
 
       const isDualMachine = this.currentLevel && this.currentLevel.index >= 2 && this.secondaryConstellation;
+      const tol = this.currentLevel && this.currentLevel.index >= 3 ? 0.05 : 0.08;
       let isAligned = false;
       const matched = this.currentConstellation;
 
@@ -966,12 +970,12 @@
         isAligned =
           this.wheelStep === this.currentConstellation.targetStep &&
           this.wheelStep2 === this.secondaryConstellation.targetStep &&
-          diff1 < 0.08 &&
-          diff2 < 0.08;
+          diff1 < tol &&
+          diff2 < tol;
       } else {
         const targetAngle = this.currentConstellation.targetStep * (Math.PI / 2);
         const angleDiff = Math.abs(shortestAngleDelta(this.starWheelAngle, targetAngle));
-        isAligned = this.wheelStep === this.currentConstellation.targetStep && angleDiff < 0.08;
+        isAligned = this.wheelStep === this.currentConstellation.targetStep && angleDiff < tol;
       }
 
       if (isAligned) {
