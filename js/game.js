@@ -127,6 +127,7 @@
       this.constellationIndex = 0;
       this.constellationsMatched = 0;
       this.currentConstellation = CONFIG.CONSTELLATIONS[0];
+      this.secondaryConstellation = CONFIG.CONSTELLATIONS[2];
       this.unlockedLevel = this._loadUnlockedLevel();
       this.victory = false;
       this.isConstellationAligned = false;
@@ -933,20 +934,28 @@
     _checkStarAlignment() {
       if (!this.currentConstellation || this.isConstellationAligned) return;
 
-      const targetAngle = this.currentConstellation.targetStep * (Math.PI / 2);
-      const angleDiff = Math.abs(shortestAngleDelta(this.starWheelAngle, targetAngle));
+      const isLevel2 = this.currentLevel && this.currentLevel.index === 2;
+      const targets = isLevel2 && this.secondaryConstellation
+        ? [this.currentConstellation, this.secondaryConstellation]
+        : [this.currentConstellation];
 
-      if (this.wheelStep === this.currentConstellation.targetStep && angleDiff < 0.08) {
+      const matched = targets.find((c) => {
+        const targetAngle = c.targetStep * (Math.PI / 2);
+        const angleDiff = Math.abs(shortestAngleDelta(this.starWheelAngle, targetAngle));
+        return this.wheelStep === c.targetStep && angleDiff < 0.08;
+      });
+
+      if (matched) {
         this.isConstellationAligned = true;
         const bonus = Math.round(CONFIG.CONSTELLATION_SCORE * this.combo * this.currentLevel.scoreMult);
         this.score += bonus;
         this.pulseCharge = Math.min(M.PULSE_MAX_CHARGE, this.pulseCharge + 15);
         this.sfx.rune();
-        this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 138, `${this.currentConstellation.name} +${bonus}`, '#ffe89e');
+        this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 138, `${matched.name} +${bonus}`, '#ffe89e');
         this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#9cfcff', 18, 170);
 
         this.constellationReveal = {
-          constellation: this.currentConstellation,
+          constellation: matched,
           angle: this.starWheelAngle,
           timer: 0,
           duration: 1.35,
@@ -963,7 +972,11 @@
 
         this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
         this.constellationsMatched += 1;
-        this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
+        if (matched === this.secondaryConstellation) {
+          this.secondaryConstellation = CONFIG.CONSTELLATIONS[(this.constellationIndex + 2) % CONFIG.CONSTELLATIONS.length];
+        } else {
+          this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
+        }
         this.isConstellationAligned = false;
 
         if (this.currentLevel && this.currentLevel.index === 1 && this.constellationsMatched >= 3) {

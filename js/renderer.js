@@ -174,7 +174,27 @@
 
       // 5b. Target Constellation Pattern Preview
       if (world.currentConstellation) {
-        this._drawTargetConstellationPanel(ctx, world.currentConstellation, world.wheelStep || 0, world.time || 0);
+        const isL2 = world.currentLevel && world.currentLevel.index === 2;
+        this._drawTargetConstellationPanel(
+          ctx,
+          world.currentConstellation,
+          world.wheelStep || 0,
+          world.time || 0,
+          1110,
+          185,
+          isL2 ? 'TARGET SPHERE I' : 'TARGET PATTERN'
+        );
+        if (isL2 && world.secondaryConstellation) {
+          this._drawTargetConstellationPanel(
+            ctx,
+            world.secondaryConstellation,
+            world.wheelStep || 0,
+            world.time || 0,
+            170,
+            185,
+            'TARGET SPHERE II'
+          );
+        }
       }
 
       // 5b-2. Level 1 Controlled Tutorial Room Instructions
@@ -905,9 +925,7 @@
       ctx.restore();
     }
 
-    _drawTargetConstellationPanel(ctx, constellation, wheelStep, t) {
-      const px = 1110;
-      const py = 185;
+    _drawTargetConstellationPanel(ctx, constellation, wheelStep, t, px = 1110, py = 185, label = 'TARGET PATTERN') {
       const boxR = 54;
       const aligned = wheelStep === constellation.targetStep;
 
@@ -933,7 +951,7 @@
       ctx.fillStyle = '#bfefff';
       ctx.font = '700 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('TARGET PATTERN', 0, -boxR - 20);
+      ctx.fillText(label, 0, -boxR - 20);
       ctx.fillStyle = '#ffe89e';
       ctx.font = '600 12px system-ui, sans-serif';
       ctx.fillText(constellation.name.toUpperCase(), 0, boxR + 28);
