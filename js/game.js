@@ -83,10 +83,13 @@
       this.fpsTimer = 0;
       this.fpsFrames = 0;
 
-      // World state
+      // World & level state
+      this.levels = CONFIG.LEVELS;
+      this.currentLevel = this._loadSelectedLevel();
+      this.menuView = 'home';
       this.time = 0;
       this.scroll = 0;
-      this.scrollSpeed = CONFIG.BASE_SCROLL_SPEED;
+      this.scrollSpeed = this.currentLevel.scrollSpeed;
       this.score = 0;
       this.runesCollected = 0;
       this.lives = CONFIG.PLAYER.MAX_LIVES;
@@ -111,8 +114,136 @@
       this._loop = this._loop.bind(this);
 
       this._registerStates();
+      this._renderLevelCards();
       this._bindUI();
       this._syncUI();
+    }
+
+    _loadSelectedLevel() {
+      const fallback = this.levels[0];
+      try {
+        const savedId = localStorage.getItem(CONFIG.LEVEL_STORAGE_KEY);
+        return this.levels.find((lvl) => lvl.id === savedId) || fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    _saveSelectedLevel(levelId) {
+      try {
+        localStorage.setItem(CONFIG.LEVEL_STORAGE_KEY, levelId);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    selectLevel(levelId) {
+      const found = this.levels.find((lvl) => lvl.id === levelId);
+      if (!found) return;
+      this.currentLevel = found;
+      this._saveSelectedLevel(found.id);
+      if (this.stateManager.is(GameState.MENU)) {
+        this.scrollSpeed = found.scrollSpeed * 0.45;
+      }
+      this._updateLevelCardsSelection();
+      this._syncMenuMeta();
+    }
+
+    setMenuView(view) {
+      this.menuView = view;
+      if (this.ui.exitMessage && view === 'exit') {
+        this.ui.exitMessage.textContent =
+          'Your best score is safely saved locally. You can close this browser tab anytime, or return to the icy plains.';
+      }
+      this._syncMenuViews();
+    }
+
+    _renderLevelCards() {
+      const grid = this.ui.levelGrid;
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      for (const lvl of this.levels) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'level-card';
+        card.dataset.levelId = lvl.id;
+        card.setAttribute('role', 'radio');
+
+        const skyGrad = `linear-gradient(180deg, ${lvl.palette.skyTop} 0%, ${lvl.palette.skyMid} 55%, ${lvl.palette.skyHorizon} 100%)`;
+        const ridgeColor = lvl.palette.plainTop;
+
+        card.innerHTML = `
+          <div class="level-preview" style="background: ${skyGrad};">
+            <span class="level-preview-badge">${lvl.tag}</span>
+            <div class="level-preview-ridge" style="background: ${ridgeColor};"></div>
+          </div>
+          <div class="level-card-header">
+            <h3 class="level-card-title">${lvl.name}</h3>
+            <span class="level-card-num">${lvl.roman}</span>
+          </div>
+          <p class="level-card-desc">${lvl.description}</p>
+          <div class="level-card-meta">
+            <span>Pace: ${lvl.difficulty}</span>
+            <span class="level-card-mult">${lvl.scoreMult.toFixed(2).replace(/\.00$/, '')}x Score</span>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          this.sfx.unlock();
+          this.sfx.playTone(460, 620, 0.08, 'sine', 0.04);
+          this.selectLevel(lvl.id);
+        });
+
+        card.addEventListener('dblclick', () => {
+          this.selectLevel(lvl.id);
+          this.startGame();
+        });
+
+        grid.appendChild(card);
+      }
+
+      this._updateLevelCardsSelection();
+    }
+
+    _updateLevelCardsSelection() {
+      const grid = this.ui.levelGrid;
+      if (!grid) return;
+      const buttons = grid.querySelectorAll('.level-card');
+      for (const btn of buttons) {
+        const isSelected = btn.dataset.levelId === this.currentLevel.id;
+        btn.classList.toggle('selected', isSelected);
+        btn.setAttribute('aria-checked', String(isSelected));
+      }
+    }
+
+    _syncMenuViews() {
+      const { ui } = this;
+      if (ui.menuViewHome) ui.menuViewHome.hidden = this.menuView !== 'home';
+      if (ui.menuViewInstructions) ui.menuViewInstructions.hidden = this.menuView !== 'instructions';
+      if (ui.menuViewLevels) ui.menuViewLevels.hidden = this.menuView !== 'levels';
+      if (ui.menuViewExit) ui.menuViewExit.hidden = this.menuView !== 'exit';
+    }
+
+    _syncMenuMeta() {
+      const { ui } = this;
+      if (ui.menuSelectedLevel) {
+        ui.menuSelectedLevel.textContent = `${this.currentLevel.roman} · ${this.currentLevel.name}`;
+      }
+      if (ui.menuSelectedTag) {
+        ui.menuSelectedTag.textContent = this.currentLevel.tag;
+      }
+      if (ui.hudLevel) {
+        ui.hudLevel.textContent = this.currentLevel.name;
+      }
+    }
+
+    handleExitConfirm() {
+      window.close();
+      if (this.ui.exitMessage) {
+        this.ui.exitMessage.textContent =
+          'Your browser prevents scripts from closing tabs automatically. You may safely close this tab now, or click Return to Menu.';
+      }
     }
 
     _createPlayer() {
@@ -156,17 +287,20 @@
 
     getTerrainY(screenX) {
       const wx = screenX + this.scroll;
+      const amp = this.currentLevel ? this.currentLevel.hillAmp : 26;
+      const ripple = this.currentLevel ? this.currentLevel.hillRipple : 11;
       return (
         CONFIG.GROUND_BASE_Y +
-        Math.sin(wx * 0.0028) * 26 +
-        Math.cos(wx * 0.0067) * 11
+        Math.sin(wx * 0.0028) * amp +
+        Math.cos(wx * 0.0067) * ripple
       );
     }
 
     _registerStates() {
       this.stateManager.register(GameState.MENU, {
         onEnter: () => {
-          this.scrollSpeed = CONFIG.BASE_SCROLL_SPEED * 0.48;
+          this.menuView = 'home';
+          this.scrollSpeed = this.currentLevel.scrollSpeed * 0.45;
           this.input.clearOneShots();
         },
       });
@@ -204,9 +338,43 @@
 
     _bindUI() {
       const { ui } = this;
-      if (ui.btnPlay) {
-        ui.btnPlay.addEventListener('click', () => this.startGame());
+      const clickPlay = () => this.startGame();
+
+      if (ui.btnPlay) ui.btnPlay.addEventListener('click', clickPlay);
+      if (ui.btnInstructionsPlay) ui.btnInstructionsPlay.addEventListener('click', clickPlay);
+      if (ui.btnLevelsPlay) ui.btnLevelsPlay.addEventListener('click', clickPlay);
+
+      if (ui.btnInstructions) {
+        ui.btnInstructions.addEventListener('click', () => {
+          this.sfx.unlock();
+          this.setMenuView('instructions');
+        });
       }
+      if (ui.btnLevels) {
+        ui.btnLevels.addEventListener('click', () => {
+          this.sfx.unlock();
+          this.setMenuView('levels');
+        });
+      }
+      if (ui.btnExit) {
+        ui.btnExit.addEventListener('click', () => {
+          this.sfx.unlock();
+          this.setMenuView('exit');
+        });
+      }
+      if (ui.btnInstructionsBack) {
+        ui.btnInstructionsBack.addEventListener('click', () => this.setMenuView('home'));
+      }
+      if (ui.btnLevelsBack) {
+        ui.btnLevelsBack.addEventListener('click', () => this.setMenuView('home'));
+      }
+      if (ui.btnExitCancel) {
+        ui.btnExitCancel.addEventListener('click', () => this.setMenuView('home'));
+      }
+      if (ui.btnExitConfirm) {
+        ui.btnExitConfirm.addEventListener('click', () => this.handleExitConfirm());
+      }
+
       if (ui.btnResume) {
         ui.btnResume.addEventListener('click', () => this.resumeGame());
       }
@@ -302,7 +470,7 @@
 
     resetRun() {
       this.scroll = 0;
-      this.scrollSpeed = CONFIG.BASE_SCROLL_SPEED;
+      this.scrollSpeed = this.currentLevel.scrollSpeed;
       this.score = 0;
       this.runesCollected = 0;
       this.lives = CONFIG.PLAYER.MAX_LIVES;
@@ -363,10 +531,18 @@
         this.toggleMute();
       }
       if (this.input.consumePause()) {
-        this.togglePause();
+        if (this.stateManager.is(GameState.MENU) && this.menuView !== 'home') {
+          this.setMenuView('home');
+        } else {
+          this.togglePause();
+        }
       }
       if (this.input.consumeConfirm()) {
-        if (this.stateManager.is(GameState.MENU) || this.stateManager.is(GameState.GAME_OVER)) {
+        if (this.stateManager.is(GameState.MENU)) {
+          if (this.menuView === 'home' || this.menuView === 'levels' || this.menuView === 'instructions') {
+            this.startGame();
+          }
+        } else if (this.stateManager.is(GameState.GAME_OVER)) {
           this.startGame();
         } else if (this.stateManager.is(GameState.PAUSED)) {
           this.resumeGame();
@@ -407,12 +583,13 @@
       }
 
       // --- PLAYING state simulation ---
+      const lvl = this.currentLevel;
       this.scrollSpeed = Math.min(
-        CONFIG.MAX_SCROLL_SPEED,
-        this.scrollSpeed + CONFIG.SCROLL_ACCEL_PER_SEC * dt
+        lvl.maxScrollSpeed,
+        this.scrollSpeed + lvl.scrollAccel * dt
       );
       this.scroll += this.scrollSpeed * dt;
-      this.score += this.scrollSpeed * CONFIG.DISTANCE_SCORE_RATE * dt;
+      this.score += this.scrollSpeed * CONFIG.DISTANCE_SCORE_RATE * lvl.scoreMult * dt;
 
       this._updatePlayer(dt);
       this._updateSpawners(dt);
@@ -507,7 +684,8 @@
     }
 
     _updateSpawners(dt) {
-      const pace = 1 - Math.min(0.35, (this.scrollSpeed - CONFIG.BASE_SCROLL_SPEED) / 900);
+      const lvl = this.currentLevel;
+      const pace = 1 - Math.min(0.35, (this.scrollSpeed - lvl.scrollSpeed) / 900);
 
       this.runeSpawnTimer -= dt;
       if (this.runeSpawnTimer <= 0) {
@@ -522,14 +700,13 @@
           collected: false,
         });
         this.runeSpawnTimer =
-          (CONFIG.RUNE_SPAWN_MIN + Math.random() * (CONFIG.RUNE_SPAWN_MAX - CONFIG.RUNE_SPAWN_MIN)) *
-          pace;
+          (lvl.runeMin + Math.random() * (lvl.runeMax - lvl.runeMin)) * pace;
       }
 
       this.hazardSpawnTimer -= dt;
       if (this.hazardSpawnTimer <= 0) {
         const spawnX = VW + 110;
-        const height = 56 + Math.random() * 44;
+        const height = (56 + Math.random() * 44) * lvl.hazardScale;
         const width = 34 + Math.random() * 18;
         this.hazards.push({
           x: spawnX,
@@ -540,9 +717,7 @@
           hit: false,
         });
         this.hazardSpawnTimer =
-          (CONFIG.HAZARD_SPAWN_MIN +
-            Math.random() * (CONFIG.HAZARD_SPAWN_MAX - CONFIG.HAZARD_SPAWN_MIN)) *
-          pace;
+          (lvl.hazardMin + Math.random() * (lvl.hazardMax - lvl.hazardMin)) * pace;
       }
     }
 
@@ -563,11 +738,12 @@
         }
 
         if (dist < p.radius + r.radius + 6) {
-          this.score += CONFIG.RUNE_SCORE;
+          const pts = Math.round(CONFIG.RUNE_SCORE * this.currentLevel.scoreMult);
+          this.score += pts;
           this.runesCollected += 1;
           this.sfx.rune();
           this._spawnBurst(r.x, r.y, '#ffd789', 14, 180);
-          this._spawnFloatingText(r.x, r.y - 16, `+${CONFIG.RUNE_SCORE}`, '#ffe2a3');
+          this._spawnFloatingText(r.x, r.y - 16, `+${pts}`, '#ffe2a3');
           this.runes.splice(i, 1);
           continue;
         }
@@ -686,8 +862,14 @@
     }
 
     _buildRenderWorld() {
+      const lvl = this.currentLevel;
       return {
         state: this.stateManager.getState(),
+        levelName: lvl.name,
+        palette: lvl.palette,
+        snowCount: lvl.snowCount,
+        snowWind: lvl.snowWind,
+        snowSpeed: lvl.snowSpeed,
         time: this.time,
         scroll: this.scroll,
         scrollSpeed: this.scrollSpeed,
@@ -715,6 +897,10 @@
       }
 
       if (ui.overlayMenu) ui.overlayMenu.hidden = state !== GameState.MENU;
+      if (state === GameState.MENU) {
+        this._syncMenuViews();
+      }
+      this._syncMenuMeta();
       if (ui.overlayPaused) ui.overlayPaused.hidden = state !== GameState.PAUSED;
       if (ui.overlayGameOver) ui.overlayGameOver.hidden = state !== GameState.GAME_OVER;
       if (ui.hudOverlay) {

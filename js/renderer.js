@@ -17,9 +17,31 @@
       this.offsetX = 0;
       this.offsetY = 0;
 
-      // Deterministic starfield so stars don't flicker randomly on resize
+      // Deterministic starfield & snowfall seeds so visuals don't jump on resize
       this.stars = this._createStars(75);
+      this.snowflakes = this._createSnow(130);
       this.resize();
+    }
+
+    _createSnow(count) {
+      const flakes = [];
+      let seed = 4242;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < count; i++) {
+        flakes.push({
+          x: rand() * (VW + 300) - 150,
+          y: rand() * (VH + 200) - 100,
+          radius: 1.0 + rand() * 2.7,
+          depth: 0.4 + rand() * 0.9,
+          swayPhase: rand() * Math.PI * 2,
+          swayFreq: 0.7 + rand() * 1.6,
+          alpha: 0.35 + rand() * 0.5,
+        });
+      }
+      return flakes;
     }
 
     _createStars(count) {
@@ -66,11 +88,12 @@
 
     render(world) {
       const ctx = this.ctx;
+      const pal = world.palette ? { ...P, ...world.palette } : P;
       ctx.save();
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
       // Clear background
-      ctx.fillStyle = P.skyTop;
+      ctx.fillStyle = pal.skyTop;
       ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
       // Apply virtual coordinate transform + subtle camera shake
@@ -80,16 +103,16 @@
       ctx.scale(this.scale, this.scale);
 
       // Layered rendering pipeline
-      this._drawSky(ctx, world.time);
+      this._drawSky(ctx, pal);
       this._drawStars(ctx, world.time);
-      this._drawAurora(ctx, world.time);
-      this._drawMoon(ctx, world.time);
-      this._drawMountainLayer(ctx, world.scroll * 0.08, 390, 145, 0.0042, 0.6, P.farMountain, P.farSnow);
-      this._drawMountainLayer(ctx, world.scroll * 0.18, 435, 115, 0.0064, 2.1, P.midMountain, P.midSnow);
+      this._drawAurora(ctx, world.time, pal);
+      this._drawMoon(ctx, world.time, pal);
+      this._drawMountainLayer(ctx, world.scroll * 0.08, 390, 145, 0.0042, 0.6, pal.farMountain, pal.farSnow);
+      this._drawMountainLayer(ctx, world.scroll * 0.18, 435, 115, 0.0064, 2.1, pal.midMountain, pal.midSnow);
       this._drawMistBand(ctx, world.time, world.scroll * 0.22, 430, 110, 0.14);
-      this._drawWater(ctx, world.time, world.scroll);
+      this._drawWater(ctx, world.time, world.scroll, pal);
       this._drawMistBand(ctx, world.time + 2.3, world.scroll * 0.35, 515, 70, 0.1);
-      this._drawTerrain(ctx, world);
+      this._drawTerrain(ctx, world, pal);
       this._drawStandingStones(ctx, world);
       this._drawHazards(ctx, world.hazards, world.time);
       this._drawRunes(ctx, world.runes, world.time);
@@ -97,6 +120,7 @@
       this._drawPlayer(ctx, world.player, world.time);
       this._drawParticles(ctx, world.particles);
       this._drawFloatingTexts(ctx, world.floatingTexts);
+      this._drawSnow(ctx, world);
       this._drawAtmosphereVignette(ctx);
 
       if (world.showDebug) {
@@ -106,11 +130,11 @@
       ctx.restore();
     }
 
-    _drawSky(ctx) {
+    _drawSky(ctx, pal) {
       const grad = ctx.createLinearGradient(0, this.bleedTop, 0, VH * 0.72);
-      grad.addColorStop(0, P.skyTop);
-      grad.addColorStop(0.55, P.skyMid);
-      grad.addColorStop(1, P.skyHorizon);
+      grad.addColorStop(0, pal.skyTop);
+      grad.addColorStop(0.55, pal.skyMid);
+      grad.addColorStop(1, pal.skyHorizon);
       ctx.fillStyle = grad;
       ctx.fillRect(
         this.bleedLeft,
@@ -133,7 +157,7 @@
       ctx.restore();
     }
 
-    _drawAurora(ctx, time) {
+    _drawAurora(ctx, time, pal) {
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
 
@@ -156,7 +180,7 @@
 
         const grad = ctx.createLinearGradient(0, baseY - 50, 0, baseY + 150);
         grad.addColorStop(0, 'rgba(92, 225, 198, 0)');
-        grad.addColorStop(0.45, band === 0 ? P.auroraPrimary : P.auroraSecondary);
+        grad.addColorStop(0.45, band === 0 ? pal.auroraPrimary : pal.auroraSecondary);
         grad.addColorStop(1, 'rgba(92, 225, 198, 0)');
         ctx.fillStyle = grad;
         ctx.fill();
@@ -165,20 +189,20 @@
       ctx.restore();
     }
 
-    _drawMoon(ctx, time) {
+    _drawMoon(ctx, time, pal) {
       const mx = VW * 0.77;
       const my = 148 + Math.sin(time * 0.25) * 4;
 
       const halo = ctx.createRadialGradient(mx, my, 18, mx, my, 155);
       halo.addColorStop(0, 'rgba(220, 250, 248, 0.34)');
-      halo.addColorStop(0.45, P.moonGlow);
+      halo.addColorStop(0.45, pal.moonGlow);
       halo.addColorStop(1, 'rgba(182, 238, 235, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(mx, my, 155, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = P.moonCore;
+      ctx.fillStyle = pal.moonCore;
       ctx.beginPath();
       ctx.arc(mx, my, 34, 0, Math.PI * 2);
       ctx.fill();
@@ -237,17 +261,17 @@
       ctx.restore();
     }
 
-    _drawWater(ctx, time, scroll) {
+    _drawWater(ctx, time, scroll, pal) {
       const wy = 465;
       const grad = ctx.createLinearGradient(0, wy, 0, this.bleedBottom);
-      grad.addColorStop(0, P.waterTop);
-      grad.addColorStop(1, P.waterBottom);
+      grad.addColorStop(0, pal.waterTop);
+      grad.addColorStop(1, pal.waterBottom);
       ctx.fillStyle = grad;
       ctx.fillRect(this.bleedLeft, wy, this.bleedRight - this.bleedLeft, this.bleedBottom - wy);
 
       // Moon shimmer streaks across the fjord water
       ctx.save();
-      ctx.fillStyle = P.waterHighlight;
+      ctx.fillStyle = pal.waterHighlight;
       for (let i = 0; i < 12; i++) {
         const ry = wy + 10 + i * 10;
         const w = 95 - i * 4 + Math.sin(time * 1.8 + i) * 14;
@@ -272,7 +296,7 @@
       ctx.restore();
     }
 
-    _drawTerrain(ctx, world) {
+    _drawTerrain(ctx, world, pal) {
       const step = 18;
       ctx.save();
 
@@ -288,14 +312,14 @@
       ctx.closePath();
 
       const grad = ctx.createLinearGradient(0, CONFIG.GROUND_BASE_Y - 50, 0, VH);
-      grad.addColorStop(0, P.plainTop);
-      grad.addColorStop(0.45, P.plainMid);
-      grad.addColorStop(1, P.plainBottom);
+      grad.addColorStop(0, pal.plainTop);
+      grad.addColorStop(0.45, pal.plainMid);
+      grad.addColorStop(1, pal.plainBottom);
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Glowing Nordic ridge rim line
-      ctx.strokeStyle = P.plainRim;
+      // Glowing frosted Nordic ridge rim line
+      ctx.strokeStyle = pal.plainRim;
       ctx.lineWidth = 4;
       ctx.beginPath();
       for (let i = 0; i < crest.length; i++) {
@@ -305,8 +329,8 @@
       }
       ctx.stroke();
 
-      // Stylized grass tufts scrolling with terrain
-      ctx.strokeStyle = P.grassHighlight;
+      // Stylized frosted grass tufts scrolling with terrain
+      ctx.strokeStyle = pal.grassHighlight;
       ctx.lineWidth = 2;
       const tuftSpacing = 54;
       const firstTuft = Math.floor(world.scroll / tuftSpacing) * tuftSpacing;
@@ -582,6 +606,33 @@
       ctx.restore();
     }
 
+    _drawSnow(ctx, world) {
+      const count = Math.min(this.snowflakes.length, world.snowCount || 70);
+      const wind = world.snowWind != null ? world.snowWind : -48;
+      const fallSpeed = world.snowSpeed != null ? world.snowSpeed : 60;
+      const spanW = this.bleedRight - this.bleedLeft;
+      const spanH = this.bleedBottom - this.bleedTop;
+
+      ctx.save();
+      ctx.fillStyle = '#eefaff';
+      for (let i = 0; i < count; i++) {
+        const f = this.snowflakes[i];
+        const rawX =
+          f.x +
+          world.time * wind * f.depth +
+          Math.sin(world.time * f.swayFreq + f.swayPhase) * 20;
+        const rawY = f.y + world.time * fallSpeed * f.depth;
+        const x = this.bleedLeft + (((rawX - this.bleedLeft) % spanW) + spanW) % spanW;
+        const y = this.bleedTop + (((rawY - this.bleedTop) % spanH) + spanH) % spanH;
+
+        ctx.globalAlpha = f.alpha;
+        ctx.beginPath();
+        ctx.arc(x, y, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     _drawAtmosphereVignette(ctx) {
       const vig = ctx.createRadialGradient(VW * 0.5, VH * 0.5, VW * 0.28, VW * 0.5, VH * 0.5, VW * 0.72);
       vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
@@ -597,21 +648,22 @@
 
     _drawDebugHUD(ctx, world) {
       const x = 18;
-      const y = VH - 126;
+      const y = VH - 142;
       ctx.save();
       ctx.fillStyle = 'rgba(4, 15, 22, 0.78)';
       ctx.strokeStyle = 'rgba(92, 225, 198, 0.45)';
       ctx.lineWidth = 1;
-      ctx.fillRect(x, y, 250, 108);
-      ctx.strokeRect(x, y, 250, 108);
+      ctx.fillRect(x, y, 270, 124);
+      ctx.strokeRect(x, y, 270, 124);
 
       ctx.fillStyle = '#9eeadf';
       ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.fillText(`STATE   : ${world.state}`, x + 12, y + 22);
-      ctx.fillText(`FPS     : ${world.fps.toFixed(0)}   DT: ${(world.lastDt * 1000).toFixed(1)}ms`, x + 12, y + 40);
-      ctx.fillText(`POS     : (${world.player.x.toFixed(0)}, ${world.player.y.toFixed(0)})`, x + 12, y + 58);
-      ctx.fillText(`GROUND  : ${world.player.grounded}  SPD: ${world.scrollSpeed.toFixed(0)}`, x + 12, y + 76);
-      ctx.fillText(`ENTITIES: ${world.runes.length} runes / ${world.hazards.length} spires`, x + 12, y + 94);
+      ctx.fillText(`REALM   : ${world.levelName || 'Frostmere Flats'}`, x + 12, y + 40);
+      ctx.fillText(`FPS     : ${world.fps.toFixed(0)}   DT: ${(world.lastDt * 1000).toFixed(1)}ms`, x + 12, y + 58);
+      ctx.fillText(`POS     : (${world.player.x.toFixed(0)}, ${world.player.y.toFixed(0)})`, x + 12, y + 76);
+      ctx.fillText(`GROUND  : ${world.player.grounded}  SPD: ${world.scrollSpeed.toFixed(0)}`, x + 12, y + 94);
+      ctx.fillText(`ENTITIES: ${world.runes.length} runes / ${world.hazards.length} spires`, x + 12, y + 112);
       ctx.restore();
     }
   }

@@ -41,6 +41,10 @@
             <span class="hud-label">BEST</span>
             <span id="hud-best" class="hud-value">0</span>
           </div>
+          <div class="hud-card hud-level-card">
+            <span class="hud-label">REALM</span>
+            <span id="hud-level" class="hud-value hud-value-sm">Frostmere Flats</span>
+          </div>
         </div>
         <div class="hud-group">
           <div class="hud-card hud-integrity">
@@ -50,46 +54,168 @@
         </div>
       </div>
 
-      <!-- Menu Overlay -->
-      <section id="overlay-menu" class="state-overlay" role="dialog" aria-labelledby="menu-title">
-        <div class="panel">
-          <p class="eyebrow">2D HTML5 CANVAS</p>
-          <h1 id="menu-title" class="panel-title">Fjord Plain sphere</h1>
-          <p class="panel-desc">
-            Glide the radiant plainsphere across misty Nordic ridges. Gather amber rune shards and leap clear of jagged frost spires.
-          </p>
+      <!-- Main Menu Overlay (Icy Adventure Theme) -->
+      <section id="overlay-menu" class="state-overlay menu-overlay" role="dialog" aria-labelledby="menu-title">
+        <!-- Decorative ambient frost crystals -->
+        <div class="frost-corner frost-tl" aria-hidden="true"></div>
+        <div class="frost-corner frost-tr" aria-hidden="true"></div>
+        <div class="frost-corner frost-bl" aria-hidden="true"></div>
+        <div class="frost-corner frost-br" aria-hidden="true"></div>
+
+        <!-- Home Menu Panel -->
+        <div id="menu-view-home" class="panel ice-panel menu-home">
+          <div class="crest-wrap" aria-hidden="true">
+            <svg class="crest-svg" viewBox="0 0 88 88" fill="none">
+              <defs>
+                <linearGradient id="iceFacet" x1="0" y1="0" x2="88" y2="88" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#f2feff" stop-opacity="0.95" />
+                  <stop offset="50%" stop-color="#7fe3ff" stop-opacity="0.7" />
+                  <stop offset="100%" stop-color="#2c84b8" stop-opacity="0.4" />
+                </linearGradient>
+                <radialGradient id="orbCore" cx="38%" cy="32%" r="60%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="55%" stop-color="#6cead8" />
+                  <stop offset="100%" stop-color="#0f657a" />
+                </radialGradient>
+              </defs>
+              <polygon points="44,4 78,24 78,64 44,84 10,64 10,24" stroke="url(#iceFacet)" stroke-width="2" fill="rgba(130,220,255,0.08)" />
+              <polygon points="44,11 71,27 71,61 44,77 17,61 17,27" stroke="rgba(220,250,255,0.28)" stroke-width="1" />
+              <circle cx="44" cy="44" r="19" fill="url(#orbCore)" />
+              <ellipse cx="44" cy="44" rx="9" ry="18.5" stroke="rgba(240,255,255,0.55)" stroke-width="1.3" transform="rotate(-24 44 44)" />
+              <circle cx="38" cy="36" r="4" fill="rgba(255,255,255,0.72)" />
+            </svg>
+          </div>
+
+          <p class="eyebrow">✦ NORDIC ICE ADVENTURE ✦</p>
+          <h1 id="menu-title" class="panel-title hero-title">Fjord Plain sphere</h1>
+          <p class="hero-tagline">Roll beyond the glacier’s edge. Gather ancient amber runes beneath the aurora.</p>
+
+          <div class="active-level-pill" aria-live="polite">
+            <span class="pill-dot" aria-hidden="true"></span>
+            <span>Selected: <strong id="menu-selected-level">I · Frostmere Flats</strong></span>
+            <span id="menu-selected-tag" class="pill-tag">Easy</span>
+          </div>
+
+          <nav class="menu-nav" aria-label="Main menu">
+            <button id="btn-play" class="ice-btn ice-btn-primary" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5z" fill="currentColor" /></svg>
+              <span>Play</span>
+            </button>
+
+            <button id="btn-levels" class="ice-btn" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18L9.5 7l4.2 7 2.8-4.5L21 18H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+              <span>Level Selection</span>
+            </button>
+
+            <button id="btn-instructions" class="ice-btn" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 10.5v5.5M12 7.5h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+              <span>Instructions</span>
+            </button>
+
+            <button id="btn-exit" class="ice-btn ice-btn-exit" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M11 12h9m0 0-3-3m3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span>Exit</span>
+            </button>
+          </nav>
+
+          <div class="menu-footer">
+            <span class="best-line">Best Score: <strong id="menu-best">0</strong></span>
+            <span class="footer-sep" aria-hidden="true">•</span>
+            <span class="hint-line">Press <kbd>Enter</kbd> to launch</span>
+          </div>
+        </div>
+
+        <!-- Instructions Sub-Panel -->
+        <div id="menu-view-instructions" class="panel ice-panel sub-panel" hidden>
+          <p class="eyebrow">✦ FIELD GUIDE ✦</p>
+          <h2 class="panel-title sub-title">Instructions</h2>
+          <p class="panel-desc">Steer your glowing plainsphere across frozen Nordic ridges while dodging jagged frost spires.</p>
+
+          <div class="guide-grid">
+            <div class="guide-card">
+              <span class="guide-badge guide-rune" aria-hidden="true">◆</span>
+              <div>
+                <h3>Amber Runes</h3>
+                <p>Collect drifting shards for <strong>+100 pts</strong> (scaled by realm multiplier). They pull closer when you near them.</p>
+              </div>
+            </div>
+            <div class="guide-card">
+              <span class="guide-badge guide-spire" aria-hidden="true">▲</span>
+              <div>
+                <h3>Frost Spires</h3>
+                <p>Leap clear of icy stalagmites. Each collision fractures <strong>1 integrity pip</strong> and grants brief invulnerability.</p>
+              </div>
+            </div>
+          </div>
+
           <div class="controls-grid" aria-label="Controls">
             <div class="control-chip"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd><span>Steer</span></div>
             <div class="control-chip"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump</span></div>
-            <div class="control-chip"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></div>
+            <div class="control-chip"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause / Back</span></div>
+            <div class="control-chip"><kbd>M</kbd><span>Toggle SFX</span></div>
             <div class="control-chip"><kbd>F3</kbd><span>Diagnostics</span></div>
+            <div class="control-chip"><kbd>Enter</kbd><span>Quick Start</span></div>
           </div>
+
           <div class="panel-actions">
-            <button id="btn-play" class="primary-btn" type="button">PLAY</button>
+            <button id="btn-instructions-play" class="ice-btn ice-btn-primary btn-compact" type="button">Play Now</button>
+            <button id="btn-instructions-back" class="ghost-btn" type="button">Back to Menu</button>
           </div>
-          <p class="best-line">Best score: <strong id="menu-best">0</strong></p>
+        </div>
+
+        <!-- Level Selection Sub-Panel -->
+        <div id="menu-view-levels" class="panel ice-panel sub-panel level-panel" hidden>
+          <p class="eyebrow">✦ EXPEDITION REALMS ✦</p>
+          <h2 class="panel-title sub-title">Level Selection</h2>
+          <p class="panel-desc">Choose an icy frontier. The fjord backdrop updates live to preview each realm.</p>
+
+          <div id="level-grid" class="level-grid" role="radiogroup" aria-label="Select level"></div>
+
+          <div class="panel-actions">
+            <button id="btn-levels-play" class="ice-btn ice-btn-primary btn-compact" type="button">Launch Selected</button>
+            <button id="btn-levels-back" class="ghost-btn" type="button">Back to Menu</button>
+          </div>
+        </div>
+
+        <!-- Exit Confirmation / Farewell Sub-Panel -->
+        <div id="menu-view-exit" class="panel ice-panel panel-compact" hidden>
+          <div class="crest-wrap crest-small" aria-hidden="true">
+            <svg class="crest-svg" viewBox="0 0 64 64" fill="none">
+              <path d="M32 6v52M6 32h52M13.6 13.6l36.8 36.8M50.4 13.6L13.6 50.4" stroke="#9ceeff" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+              <circle cx="32" cy="32" r="7" fill="#e8fcff" />
+            </svg>
+          </div>
+          <p class="eyebrow">✦ FAREWELL ✦</p>
+          <h2 class="panel-title sub-title">Leaving the Fjord?</h2>
+          <p id="exit-message" class="panel-desc">
+            Your best score is safely saved locally. You can close this browser tab anytime, or return to the icy plains.
+          </p>
+          <div class="panel-actions">
+            <button id="btn-exit-confirm" class="ice-btn ice-btn-exit btn-compact" type="button">Close Game</button>
+            <button id="btn-exit-cancel" class="ghost-btn" type="button">Return to Menu</button>
+          </div>
         </div>
       </section>
 
       <!-- Pause Overlay -->
       <section id="overlay-paused" class="state-overlay" role="dialog" aria-labelledby="paused-title" hidden>
-        <div class="panel panel-compact">
-          <p class="eyebrow">STATE: PAUSED</p>
-          <h2 id="paused-title" class="panel-title">Paused</h2>
-          <p class="panel-desc">Simulation loop is suspended. Resume when ready.</p>
+        <div class="panel ice-panel panel-compact">
+          <p class="eyebrow">✦ FROZEN IN TIME ✦</p>
+          <h2 id="paused-title" class="panel-title sub-title">Paused</h2>
+          <p class="panel-desc">The simulation loop is suspended. Resume when you are ready to continue.</p>
           <div class="panel-actions">
-            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
-            <button id="btn-restart-paused" class="secondary-btn" type="button">RESTART</button>
-            <button id="btn-menu-paused" class="ghost-btn" type="button">MENU</button>
+            <button id="btn-resume" class="ice-btn ice-btn-primary btn-compact" type="button">Resume</button>
+            <button id="btn-restart-paused" class="secondary-btn" type="button">Restart</button>
+            <button id="btn-menu-paused" class="ghost-btn" type="button">Main Menu</button>
           </div>
         </div>
       </section>
 
       <!-- Game Over Overlay -->
       <section id="overlay-gameover" class="state-overlay" role="dialog" aria-labelledby="gameover-title" hidden>
-        <div class="panel panel-compact">
-          <p class="eyebrow">STATE: GAME_OVER</p>
-          <h2 id="gameover-title" class="panel-title">Sphere Shattered</h2>
+        <div class="panel ice-panel panel-compact">
+          <p class="eyebrow">✦ SHATTERED IN FROST ✦</p>
+          <h2 id="gameover-title" class="panel-title sub-title">Sphere Shattered</h2>
           <div class="stats-row">
             <div class="stat-box">
               <span class="stat-label">SCORE</span>
@@ -105,8 +231,8 @@
             </div>
           </div>
           <div class="panel-actions">
-            <button id="btn-retry" class="primary-btn" type="button">PLAY AGAIN</button>
-            <button id="btn-menu-over" class="ghost-btn" type="button">MENU</button>
+            <button id="btn-retry" class="ice-btn ice-btn-primary btn-compact" type="button">Play Again</button>
+            <button id="btn-menu-over" class="ghost-btn" type="button">Main Menu</button>
           </div>
         </div>
       </section>
