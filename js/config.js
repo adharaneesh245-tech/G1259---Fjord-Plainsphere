@@ -117,6 +117,34 @@
         ],
         edges: [[0, 1], [1, 2], [2, 3], [3, 0]],
       }),
+      Object.freeze({
+        id: 'valkyrie-wing',
+        name: 'Valkyrie Wing',
+        targetStep: 2,
+        nodes: [
+          { x: -0.75, y: -0.45 },
+          { x: -0.25, y: 0.1 },
+          { x: 0.25, y: -0.2 },
+          { x: 0.75, y: 0.45 },
+        ],
+        edges: [[0, 1], [1, 2], [2, 3]],
+      }),
+      Object.freeze({
+        id: 'boreal-star',
+        name: 'Boreal Star',
+        targetStep: 3,
+        nodes: [
+          { x: 0, y: -0.8 },
+          { x: 0.22, y: -0.22 },
+          { x: 0.8, y: 0 },
+          { x: 0.22, y: 0.22 },
+          { x: 0, y: 0.8 },
+          { x: -0.22, y: 0.22 },
+          { x: -0.8, y: 0 },
+          { x: -0.22, y: -0.22 },
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0]],
+      }),
     ]),
 
     // Playable icy adventure levels with distinct tuning and live fjord palettes

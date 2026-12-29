@@ -1022,6 +1022,9 @@
           } catch (_) {}
           this.victory = true;
           this.stateManager.setState(GameState.GAME_OVER);
+        } else if (this.currentLevel && this.currentLevel.index >= 3 && this.constellationsMatched >= 5) {
+          this.victory = true;
+          this.stateManager.setState(GameState.GAME_OVER);
         }
         this._syncUI();
       }
