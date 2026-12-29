@@ -177,6 +177,11 @@
         this._drawTargetConstellationPanel(ctx, world.currentConstellation, world.wheelStep || 0, world.time || 0);
       }
 
+      // 5b-2. Level 1 Controlled Tutorial Room Instructions
+      if (world.currentLevel && world.currentLevel.index === 1) {
+        this._drawTutorialBanner(ctx, world.time || 0);
+      }
+
       // 5c. Glowing Constellation Reveal Animation on alignment
       if (world.constellationReveal) {
         this._drawConstellationReveal(ctx, world.constellationReveal, world.time || 0);
@@ -933,6 +938,34 @@
       ctx.font = '600 12px system-ui, sans-serif';
       ctx.fillText(constellation.name.toUpperCase(), 0, boxR + 28);
 
+      ctx.restore();
+    }
+
+    _drawTutorialBanner(ctx, t) {
+      const x = 34;
+      const y = 132;
+      const w = 310;
+      const h = 114;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 24, 40, 0.8)';
+      ctx.strokeStyle = 'rgba(120, 230, 226, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#78e6e2';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('TUTORIAL • LEVEL 1', x + 14, y + 22);
+
+      ctx.fillStyle = '#e8faff';
+      ctx.font = '500 12px system-ui, sans-serif';
+      ctx.fillText('1. Rotate Star Wheel: ← / → or Click Wheel', x + 14, y + 46);
+      ctx.fillText('2. Match Constellation: Align to Target Pattern', x + 14, y + 68);
+      ctx.fillText('3. Activate Portal: Match opens a Sky Portal!', x + 14, y + 90);
       ctx.restore();
     }
 
