@@ -154,6 +154,11 @@
       this._drawFrozenBase(ctx, world.time, pal);
       this._drawNorthernSkyHeader(ctx, world.time, pal);
 
+      // 1b. Magical Blue & Purple Sky Portals
+      if (world.skyPortals && world.skyPortals.length > 0) {
+        this._drawSkyPortals(ctx, world.skyPortals, world.time || 0);
+      }
+
       // 2. Four Narrow Fjord Channels (North, East, South, West)
       this._drawNarrowChannels(ctx, world, pal);
 
@@ -949,6 +954,45 @@
       ctx.restore();
 
       ctx.restore();
+    }
+
+    _drawSkyPortals(ctx, portals, t) {
+      for (const portal of portals) {
+        const p = Math.min(1, portal.timer / portal.duration);
+        const openEnv = p < 0.18 ? p / 0.18 : p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
+        const r = portal.maxRadius * (0.35 + 0.65 * openEnv);
+
+        ctx.save();
+        ctx.translate(portal.x, portal.y);
+        ctx.globalAlpha = openEnv;
+
+        // Outer glowing blue & purple vortex aura
+        const grad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.35);
+        grad.addColorStop(0, 'rgba(220, 245, 255, 0.95)');
+        grad.addColorStop(0.32, 'rgba(56, 214, 255, 0.78)');
+        grad.addColorStop(0.68, 'rgba(168, 85, 247, 0.58)');
+        grad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling blue & purple energy arcs
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.rotate(t * (1.8 + i * 0.7) * (i % 2 === 0 ? 1 : -1) + i * 2.1);
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(92, 225, 255, 0.9)' : 'rgba(192, 132, 252, 0.9)';
+          ctx.lineWidth = 2.4 - i * 0.4;
+          ctx.shadowColor = i % 2 === 0 ? '#38d6ff' : '#a855f7';
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * (0.48 + i * 0.22), 0, Math.PI * 1.35);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
     }
 
     _drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, invulnTimer, t, pulseActive) {

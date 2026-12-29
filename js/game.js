@@ -124,6 +124,7 @@
       this.currentConstellation = CONFIG.CONSTELLATIONS[0];
       this.isConstellationAligned = false;
       this.constellationReveal = null;
+      this.skyPortals = [];
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -677,6 +678,13 @@
         }
       }
 
+      if (this.skyPortals.length > 0) {
+        for (const p of this.skyPortals) {
+          p.timer += dt;
+        }
+        this.skyPortals = this.skyPortals.filter((p) => p.timer < p.duration);
+      }
+
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       }
@@ -850,6 +858,15 @@
           timer: 0,
           duration: 1.35,
         };
+
+        const portalSide = this.constellationIndex % 2 === 0 ? -1 : 1;
+        this.skyPortals.push({
+          x: M.CENTER_X + portalSide * (240 + Math.random() * 140),
+          y: 105 + Math.random() * 55,
+          maxRadius: 64,
+          timer: 0,
+          duration: 3.2,
+        });
 
         this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
         this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
