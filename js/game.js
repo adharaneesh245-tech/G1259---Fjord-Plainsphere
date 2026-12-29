@@ -114,6 +114,12 @@
       this.combo = 1;
       this.wave = 1;
       this.lives = M.MAX_LIVES;
+      this.victory = false;
+      this.constellationsMatched = 0;
+      this.pressure = 0;
+      this.pressureLocked = false;
+      this.skyPortals = [];
+      this.constellationReveal = null;
       this.bestScore = this._loadBestScore();
       this.showDebug = false;
 
@@ -544,6 +550,12 @@
       this.combo = 1;
       this.wave = 1;
       this.lives = M.MAX_LIVES;
+      this.victory = false;
+      this.constellationsMatched = 0;
+      this.pressure = 0;
+      this.pressureLocked = false;
+      this.skyPortals = [];
+      this.constellationReveal = null;
       this.activeChannel = 'N';
       this.gateAngle = -Math.PI / 2;
       this.targetGateAngle = -Math.PI / 2;
@@ -1028,6 +1040,8 @@
           this.stateManager.setState(GameState.GAME_OVER);
         } else if (this.currentLevel && this.currentLevel.index >= 3 && this.constellationsMatched >= 5) {
           this.victory = true;
+          this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#ffe89e', 42, 320);
+          this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#38d6ff', 36, 260);
           this.stateManager.setState(GameState.GAME_OVER);
         }
         this._syncUI();
@@ -1149,9 +1163,14 @@
         ui.overlayGameOver.hidden = state !== GameState.GAME_OVER;
         const titleEl = ui.overlayGameOver.querySelector('h2');
         if (titleEl) {
-          titleEl.textContent = this.victory
-            ? `LEVEL ${this.currentLevel.index} COMPLETE! (LEVEL ${this.currentLevel.index + 1} UNLOCKED)`
-            : 'CORE SHATTERED';
+          if (this.victory) {
+            titleEl.textContent =
+              this.currentLevel.index >= 3
+                ? 'LEVEL 3 COMPLETE! VICTORY!'
+                : `LEVEL ${this.currentLevel.index} COMPLETE! (LEVEL ${this.currentLevel.index + 1} UNLOCKED)`;
+          } else {
+            titleEl.textContent = 'CORE SHATTERED';
+          }
         }
       }
       if (ui.hudOverlay) {
