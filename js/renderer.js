@@ -537,88 +537,481 @@
       ctx.restore();
     }
 
-    // ==================== CENTRAL PLAINSPHERE MACHINE ====================
+    // ==================== CENTRAL GLACIER-FLOE PLAINSPHERE MACHINE ====================
 
-    _drawPlainsphereMachine(ctx, world, pal) {
+    _drawGearWheel(ctx, outerR, innerR, teeth, toothDepth, fillStyle, strokeStyle, holeCount, holeR) {
+      ctx.beginPath();
+      const step = (Math.PI * 2) / teeth;
+      for (let i = 0; i < teeth; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.22;
+        const a2 = a0 + step * 0.34;
+        const a3 = a0 + step * 0.66;
+        const a4 = a0 + step * 0.78;
+        const rTip = outerR + toothDepth;
+
+        if (i === 0) ctx.moveTo(Math.cos(a0) * outerR, Math.sin(a0) * outerR);
+        else ctx.lineTo(Math.cos(a0) * outerR, Math.sin(a0) * outerR);
+
+        ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+        ctx.lineTo(Math.cos(a2) * rTip, Math.sin(a2) * rTip);
+        ctx.lineTo(Math.cos(a3) * rTip, Math.sin(a3) * rTip);
+        ctx.lineTo(Math.cos(a4) * outerR, Math.sin(a4) * outerR);
+      }
+      ctx.closePath();
+
+      // Carve inner hub cutout so underlying layers show through
+      if (innerR > 0) {
+        ctx.moveTo(innerR, 0);
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2, true);
+      }
+
+      // Carve decorative circular mask apertures around the wheel ring
+      if (holeCount > 0 && holeR > 0) {
+        const midR = (outerR + innerR) * 0.5;
+        for (let i = 0; i < holeCount; i++) {
+          const ha = (i / holeCount) * Math.PI * 2 + step * 0.5;
+          const hx = Math.cos(ha) * midR;
+          const hy = Math.sin(ha) * midR;
+          ctx.moveTo(hx + holeR, hy);
+          ctx.arc(hx, hy, holeR, 0, Math.PI * 2, true);
+        }
+      }
+
+      ctx.fillStyle = fillStyle;
+      ctx.fill('evenodd');
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
+
+    _drawStarWheelMask(ctx, outerR, valleyR, innerR, points, fillStyle, strokeStyle, cutDiamond) {
+      ctx.beginPath();
+      const total = points * 2;
+      for (let i = 0; i < total; i++) {
+        const a = (i / total) * Math.PI * 2;
+        const r = i % 2 === 0 ? outerR : valleyR;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+
+      // Central circular aperture
+      if (innerR > 0) {
+        ctx.moveTo(innerR, 0);
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2, true);
+      }
+
+      // Diamond star-mask windows carved into each lobe
+      if (cutDiamond) {
+        const midR = (outerR + innerR) * 0.52;
+        const halfLen = (outerR - innerR) * 0.21;
+        const halfWid = Math.max(4, (outerR - innerR) * 0.14);
+        for (let i = 0; i < points; i++) {
+          const a = (i / points) * Math.PI * 2;
+          const cos = Math.cos(a);
+          const sin = Math.sin(a);
+          const px = -sin;
+          const py = cos;
+          ctx.moveTo(cos * (midR + halfLen), sin * (midR + halfLen));
+          ctx.lineTo(cos * midR - px * halfWid, sin * midR - py * halfWid);
+          ctx.lineTo(cos * (midR - halfLen), sin * (midR - halfLen));
+          ctx.lineTo(cos * midR + px * halfWid, sin * midR + py * halfWid);
+          ctx.closePath();
+        }
+      }
+
+      ctx.fillStyle = fillStyle;
+      ctx.fill('evenodd');
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+    }
+
+    _drawMachineCircularBase(ctx, rBasin, pulseReady, t) {
+      const floeR = rBasin + 18;
+      const facets = 16;
+
+      // Ambient glacial aura halo underneath the entire machine
+      const aura = ctx.createRadialGradient(0, 0, 32, 0, 0, floeR + 38);
+      aura.addColorStop(0, pulseReady ? 'rgba(255, 216, 122, 0.36)' : 'rgba(98, 232, 238, 0.3)');
+      aura.addColorStop(0.62, 'rgba(64, 178, 218, 0.14)');
+      aura.addColorStop(1, 'rgba(64, 178, 218, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, floeR + 38, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gentle circular waterline ripple around the floating glacier-floe base
+      ctx.save();
+      const ripR = floeR + 8 + Math.sin(t * 2.1) * 3;
+      ctx.strokeStyle = 'rgba(186, 240, 255, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, ripR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Submerged beveled glacier-floe ice shelf thickness (offset slightly down)
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < facets; i++) {
+        const a = (i / facets) * Math.PI * 2;
+        const jag = (i % 2 === 0 ? 1.0 : 0.93) + Math.sin(i * 2.7) * 0.03;
+        const x = Math.cos(a) * floeR * jag;
+        const y = Math.sin(a) * floeR * jag + 9;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      const sideGrad = ctx.createLinearGradient(0, -floeR, 0, floeR + 12);
+      sideGrad.addColorStop(0, '#55b8d9');
+      sideGrad.addColorStop(0.55, '#1d698c');
+      sideGrad.addColorStop(1, '#0b2b44');
+      ctx.fillStyle = sideGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // Frosted top glacier-floe circular deck
+      ctx.beginPath();
+      for (let i = 0; i < facets; i++) {
+        const a = (i / facets) * Math.PI * 2;
+        const jag = (i % 2 === 0 ? 1.0 : 0.93) + Math.sin(i * 2.7) * 0.03;
+        const x = Math.cos(a) * floeR * jag;
+        const y = Math.sin(a) * floeR * jag;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      const topGrad = ctx.createRadialGradient(-24, -28, 12, 0, 0, floeR);
+      topGrad.addColorStop(0, '#ebfaff');
+      topGrad.addColorStop(0.68, '#9cd9ec');
+      topGrad.addColorStop(1, '#3b92b5');
+      ctx.fillStyle = topGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.86)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Faint frost cracks radiating across the glacier-floe collar
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.35;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (rBasin + 2), Math.sin(a) * (rBasin + 2));
+        ctx.lineTo(Math.cos(a + 0.06) * (rBasin + 10), Math.sin(a + 0.06) * (rBasin + 10));
+        ctx.lineTo(Math.cos(a - 0.02) * (floeR - 3), Math.sin(a - 0.02) * (floeR - 3));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Machined dark stone & frost-steel circular base bezel + 8 anchor bolts
+      ctx.beginPath();
+      ctx.arc(0, 0, rBasin + 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#0c273b';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(208, 174, 108, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const rx = Math.cos(a) * (rBasin + 9);
+        const ry = Math.sin(a) * (rBasin + 9);
+        ctx.fillStyle = P.brassMid;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = P.brassLight;
+        ctx.beginPath();
+        ctx.arc(rx - 1, ry - 1, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Recessed dark arctic dial chamber beneath the star-wheel masks
+      const chamberGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, rBasin - 2);
+      chamberGrad.addColorStop(0, '#164d6a');
+      chamberGrad.addColorStop(0.55, '#092438');
+      chamberGrad.addColorStop(1, '#030f1a');
+      ctx.fillStyle = chamberGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rBasin - 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle glowing depth ring inside the chamber floor
+      ctx.strokeStyle = 'rgba(104, 224, 240, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rBasin - 22, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    _drawStarWheelMasks(ctx, rBasin, t, pulseActive) {
+      const spinBoost = pulseActive ? 2.4 : 1.0;
+
+      // Mask 1 (Outer): 12-point glacial steel & ice star-wheel mask (clockwise)
+      ctx.save();
+      ctx.rotate(t * 0.2 * spinBoost);
+      const outerGrad = ctx.createRadialGradient(0, 0, 74, 0, 0, rBasin - 4);
+      outerGrad.addColorStop(0, 'rgba(28, 78, 108, 0.85)');
+      outerGrad.addColorStop(0.65, 'rgba(108, 186, 214, 0.68)');
+      outerGrad.addColorStop(1, 'rgba(218, 246, 255, 0.72)');
+      this._drawStarWheelMask(
+        ctx,
+        rBasin - 5,
+        rBasin - 18,
+        78,
+        12,
+        outerGrad,
+        'rgba(220, 248, 255, 0.6)',
+        true
+      );
+      // Calibration ticks on outer star-wheel
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.45)';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 80, Math.sin(a) * 80);
+        ctx.lineTo(Math.cos(a) * (i % 2 === 0 ? 89 : 84), Math.sin(a) * (i % 2 === 0 ? 89 : 84));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Mask 2 (Middle): 8-point antique brass star-wheel mask (counter-clockwise)
+      ctx.save();
+      ctx.rotate(-t * 0.36 * spinBoost);
+      const brassGrad = ctx.createLinearGradient(-90, -90, 90, 90);
+      brassGrad.addColorStop(0, 'rgba(255, 228, 168, 0.86)');
+      brassGrad.addColorStop(0.5, 'rgba(186, 138, 66, 0.76)');
+      brassGrad.addColorStop(1, 'rgba(112, 78, 30, 0.82)');
+      this._drawStarWheelMask(
+        ctx,
+        90,
+        71,
+        56,
+        8,
+        brassGrad,
+        'rgba(255, 238, 192, 0.75)',
+        true
+      );
+      // Tiny glowing aqua rune jewels seated at each of the 8 brass star tips
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.fillStyle = '#9cfcff';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 82, Math.sin(a) * 82, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Mask 3 (Inner): 6-point translucent frost-crystal star-wheel mask (faster clockwise)
+      ctx.save();
+      ctx.rotate(t * 0.62 * spinBoost);
+      const crystalGrad = ctx.createRadialGradient(0, 0, 42, 0, 0, 72);
+      crystalGrad.addColorStop(0, 'rgba(220, 252, 255, 0.56)');
+      crystalGrad.addColorStop(0.6, 'rgba(92, 214, 238, 0.45)');
+      crystalGrad.addColorStop(1, 'rgba(32, 118, 158, 0.36)');
+      this._drawStarWheelMask(
+        ctx,
+        71,
+        54,
+        44,
+        6,
+        crystalGrad,
+        'rgba(232, 252, 255, 0.72)',
+        false
+      );
+      ctx.restore();
+    }
+
+    _drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, invulnTimer, t, pulseActive) {
+      const spinBoost = pulseActive ? 2.6 : 1.0;
+
+      // 3 planetary micro-gears orbiting smoothly around the core collar
+      ctx.save();
+      const orbitR = rCore + 15;
+      for (let i = 0; i < 3; i++) {
+        const orbitA = t * 0.42 * spinBoost + (i * Math.PI * 2) / 3;
+        ctx.save();
+        ctx.translate(Math.cos(orbitA) * orbitR, Math.sin(orbitA) * orbitR);
+        ctx.rotate(-t * 1.9 * spinBoost + i);
+        this._drawGearWheel(
+          ctx,
+          9.5,
+          3.4,
+          8,
+          3.2,
+          i % 2 === 0 ? 'rgba(240, 200, 124, 0.92)' : 'rgba(146, 224, 246, 0.88)',
+          'rgba(18, 42, 62, 0.65)',
+          0,
+          0
+        );
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Mechanical brass aiming arm linking central axle straight to player's rotating gate arc
+      ctx.save();
+      ctx.rotate(gateAngle);
+      // Translucent cyan energy conduit beam
+      const beamGrad = ctx.createLinearGradient(rCore - 4, 0, M.GATE_RADIUS - 2, 0);
+      beamGrad.addColorStop(0, pulseReady ? 'rgba(255, 222, 130, 0.62)' : 'rgba(116, 245, 232, 0.56)');
+      beamGrad.addColorStop(1, 'rgba(116, 245, 232, 0.16)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(rCore - 2, -6);
+      ctx.lineTo(M.GATE_RADIUS - 2, -13);
+      ctx.lineTo(M.GATE_RADIUS - 2, 13);
+      ctx.lineTo(rCore - 2, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Counterweight needle arm pointing opposite to the gate
+      ctx.fillStyle = P.brassMid;
+      ctx.strokeStyle = P.brassDark;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-rCore - 16, -2.5);
+      ctx.lineTo(-rCore + 2, -5.5);
+      ctx.lineTo(-rCore + 2, 5.5);
+      ctx.lineTo(-rCore - 16, 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = P.brassLight;
+      ctx.beginPath();
+      ctx.arc(-rCore - 16, 0, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Core orb & Pulse energy gauge collar
+      ctx.save();
+      if (invulnTimer > 0 && Math.floor(t * 16) % 2 === 0) {
+        ctx.globalAlpha = 0.52;
+      }
+
+      // Pulse charge collar track
+      ctx.strokeStyle = 'rgba(130, 210, 232, 0.24)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore + 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (pct > 0.01) {
+        ctx.strokeStyle = pulseReady ? '#ffd87a' : '#6cead8';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, rCore + 6, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Subtle breathing scale on the crystal core sphere
+      const pulseScale = 1 + 0.042 * Math.sin(t * (pulseReady ? 6.5 : 3.2));
+      ctx.scale(pulseScale, pulseScale);
+
+      const coreGrad = ctx.createRadialGradient(-rCore * 0.3, -rCore * 0.32, 4, 0, 0, rCore);
+      coreGrad.addColorStop(0, '#ffffff');
+      coreGrad.addColorStop(0.5, pulseReady ? '#ffe29c' : P.sphereMid);
+      coreGrad.addColorStop(1, pulseReady ? '#b37424' : P.sphereDark);
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore - 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating meridian wireframes & tiny inner gear star inside the glass core
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore - 3, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.save();
+      ctx.rotate(-t * 1.15 * spinBoost);
+      this._drawStarWheelMask(
+        ctx,
+        rCore * 0.62,
+        rCore * 0.28,
+        8,
+        6,
+        'rgba(235, 255, 255, 0.26)',
+        'rgba(255, 255, 255, 0.38)',
+        false
+      );
+      ctx.restore();
+
+      ctx.rotate(t * 0.72);
+      ctx.strokeStyle = 'rgba(245, 255, 255, 0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rCore * 0.44, rCore, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-rCore, 0);
+      ctx.lineTo(rCore, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      // Crisp glass dome specular glint
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(-rCore * 0.32, -rCore * 0.36, 10, 5.5, -0.58, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Central brass axle cap & 4 micro-rivets
+      ctx.fillStyle = P.brassMid;
+      ctx.strokeStyle = 'rgba(255, 240, 198, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff5da';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer core glass bezel ring
+      ctx.strokeStyle = 'rgba(226, 252, 255, 0.86)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore - 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawPlainsphereMachine(ctx, world) {
       const cx = M.CENTER_X;
       const cy = M.CENTER_Y;
       const rBasin = M.BASIN_RADIUS;
       const rCore = M.CORE_RADIUS;
       const rGate = M.GATE_RADIUS;
       const t = world.time;
-      const pulseReady = (world.pulseCharge || 0) >= M.PULSE_MAX_CHARGE;
+      const pct = Math.min(1, (world.pulseCharge || 0) / M.PULSE_MAX_CHARGE);
+      const pulseReady = pct >= 1;
+      const gateAngle = world.gateAngle != null ? world.gateAngle : -Math.PI / 2;
 
       ctx.save();
       ctx.translate(cx, cy);
 
-      // 1. Subtle basin ambient aura
-      const aura = ctx.createRadialGradient(0, 0, rCore, 0, 0, rBasin + 46);
-      aura.addColorStop(0, pulseReady ? 'rgba(255, 216, 122, 0.34)' : 'rgba(92, 225, 220, 0.28)');
-      aura.addColorStop(0.65, 'rgba(72, 180, 220, 0.12)');
-      aura.addColorStop(1, 'rgba(72, 180, 220, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, rBasin + 46, 0, Math.PI * 2);
-      ctx.fill();
+      // 1. Glacier-Floe Circular Base + Beveled Rim + Bolted Housing
+      this._drawMachineCircularBase(ctx, rBasin, pulseReady, t);
 
-      // 2. Submerged dark glacial machine chamber
-      const chamberGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, rBasin);
-      chamberGrad.addColorStop(0, '#103b54');
-      chamberGrad.addColorStop(0.65, '#092438');
-      chamberGrad.addColorStop(1, '#04121f');
-      ctx.fillStyle = chamberGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, rBasin, 0, Math.PI * 2);
-      ctx.fill();
+      // 2. Multiple Counter-Rotating Star-Wheel Masks (12-pt ice, 8-pt brass, 6-pt crystal)
+      this._drawStarWheelMasks(ctx, rBasin, t, world.pulseActive);
 
-      // 3. Outer brass-and-frost machined gear ring (slow rotation)
-      ctx.save();
-      ctx.rotate(t * 0.24);
-      ctx.strokeStyle = 'rgba(218, 178, 102, 0.56)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(0, 0, rBasin - 3, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Degree tick marks around outer dial
-      ctx.strokeStyle = 'rgba(235, 248, 255, 0.55)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        const inner = i % 3 === 0 ? rBasin - 16 : rBasin - 10;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
-        ctx.lineTo(Math.cos(a) * (rBasin - 3), Math.sin(a) * (rBasin - 3));
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // 4. Counter-rotating inner celestial plainsphere meridian rings
-      ctx.save();
-      ctx.rotate(-t * 0.36);
-      ctx.strokeStyle = 'rgba(130, 228, 248, 0.4)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 74, 30, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 30, 74, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 4 small brass dial nodes
-      ctx.fillStyle = P.brassLight;
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2 + Math.PI / 4;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * 74, Math.sin(a) * 74, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // 5. Cardinal Channel Beacons (N / E / S / W)
+      // 3. Cardinal Channel Beacons (N / E / S / W)
       for (const ch of CONFIG.CHANNELS) {
         const isAligned = ch.id === world.activeChannel;
         const alert = world.channelAlerts ? world.channelAlerts[ch.id] : null;
@@ -633,84 +1026,20 @@
           ? '#7cf5e4'
           : '#3d728a';
         ctx.beginPath();
-        ctx.arc(bx, by, isAligned || alert ? 6.5 : 4.5, 0, Math.PI * 2);
+        ctx.arc(bx, by, isAligned || alert ? 6.8 : 4.6, 0, Math.PI * 2);
         ctx.fill();
 
         if (isAligned || alert) {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+          ctx.lineWidth = 1.6;
           ctx.stroke();
         }
       }
 
-      // 6. Central glowing Plainsphere Core Orb (flickers briefly on damage)
-      ctx.save();
-      if (world.invulnTimer > 0 && Math.floor(t * 16) % 2 === 0) {
-        ctx.globalAlpha = 0.52;
-      }
+      // 4. Central Rotating Mechanism (planetary gears, aiming gimbal arm, core orb)
+      this._drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, world.invulnTimer, t, world.pulseActive);
 
-      // Inner pulse energy progress ring around core
-      const pct = Math.min(1, (world.pulseCharge || 0) / M.PULSE_MAX_CHARGE);
-      ctx.strokeStyle = 'rgba(130, 210, 232, 0.2)';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, rCore + 9, 0, Math.PI * 2);
-      ctx.stroke();
-
-      if (pct > 0.01) {
-        ctx.strokeStyle = pulseReady ? '#ffd87a' : '#6cead8';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(0, 0, rCore + 9, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Core orb radial body
-      const pulseScale = 1 + 0.045 * Math.sin(t * (pulseReady ? 6.5 : 3.2));
-      ctx.scale(pulseScale, pulseScale);
-
-      const coreGrad = ctx.createRadialGradient(-rCore * 0.3, -rCore * 0.32, 4, 0, 0, rCore);
-      coreGrad.addColorStop(0, '#ffffff');
-      coreGrad.addColorStop(0.5, pulseReady ? '#ffe29c' : P.sphereMid);
-      coreGrad.addColorStop(1, pulseReady ? '#b37424' : P.sphereDark);
-      ctx.fillStyle = coreGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, rCore, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rotating meridian etched inside the glass core
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, rCore - 1, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.rotate(t * 0.7);
-      ctx.strokeStyle = 'rgba(245, 255, 255, 0.45)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rCore * 0.44, rCore, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-rCore, 0);
-      ctx.lineTo(rCore, 0);
-      ctx.stroke();
-      ctx.restore();
-
-      // Crisp glass specular glint
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.beginPath();
-      ctx.ellipse(-rCore * 0.32, -rCore * 0.36, 10, 5.5, -0.58, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(226, 252, 255, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, rCore, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // 7. Player-Controlled Catcher / Shield Gate Arc
-      const gateAngle = world.gateAngle != null ? world.gateAngle : -Math.PI / 2;
+      // 5. Player-Controlled Catcher / Shield Gate Arc
       const halfSpan = M.GATE_ARC_SPAN * 0.5;
       const aStart = gateAngle - halfSpan;
       const aEnd = gateAngle + halfSpan;
