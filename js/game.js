@@ -662,7 +662,10 @@
           this.sfx.pressureWarning();
           this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 95, 'OVERPRESSURE - COOLING', '#ff7b7b');
         } else {
-          const controlledGain = this.rotationCooldown <= 0 ? 6 : 12;
+          const isTutorial = this.currentLevel && this.currentLevel.index === 1;
+          const controlledGain = isTutorial
+            ? (this.rotationCooldown <= 0 ? 4 : 8)
+            : (this.rotationCooldown <= 0 ? 6 : 12);
           this.rotationCooldown = 0.45;
 
           if (dir) {
@@ -697,7 +700,8 @@
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.rotationCooldown = Math.max(0, this.rotationCooldown - dt);
-      this.pressure = Math.max(0, this.pressure - 10 * dt);
+      const ventRate = this.currentLevel && this.currentLevel.index === 1 ? 14 : 10;
+      this.pressure = Math.max(0, this.pressure - ventRate * dt);
       if (this.pressureLocked && this.pressure <= 70) {
         this.pressureLocked = false;
       }
