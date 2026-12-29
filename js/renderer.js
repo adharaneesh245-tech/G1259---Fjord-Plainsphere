@@ -755,12 +755,12 @@
       ctx.stroke();
     }
 
-    _drawStarWheelMasks(ctx, rBasin, t, pulseActive) {
+    _drawStarWheelMasks(ctx, rBasin, t, pulseActive, starWheelAngle = 0) {
       const spinBoost = pulseActive ? 2.4 : 1.0;
 
       // Mask 1 (Outer): 12-point glacial steel & ice star-wheel mask (clockwise)
       ctx.save();
-      ctx.rotate(t * 0.2 * spinBoost);
+      ctx.rotate(starWheelAngle + t * 0.2 * spinBoost);
       const outerGrad = ctx.createRadialGradient(0, 0, 74, 0, 0, rBasin - 4);
       outerGrad.addColorStop(0, 'rgba(28, 78, 108, 0.85)');
       outerGrad.addColorStop(0.65, 'rgba(108, 186, 214, 0.68)');
@@ -789,7 +789,7 @@
 
       // Mask 2 (Middle): 8-point antique brass star-wheel mask (counter-clockwise)
       ctx.save();
-      ctx.rotate(-t * 0.36 * spinBoost);
+      ctx.rotate(-starWheelAngle * 1.25 - t * 0.36 * spinBoost);
       const brassGrad = ctx.createLinearGradient(-90, -90, 90, 90);
       brassGrad.addColorStop(0, 'rgba(255, 228, 168, 0.86)');
       brassGrad.addColorStop(0.5, 'rgba(186, 138, 66, 0.76)');
@@ -816,7 +816,7 @@
 
       // Mask 3 (Inner): 6-point translucent frost-crystal star-wheel mask (faster clockwise)
       ctx.save();
-      ctx.rotate(t * 0.62 * spinBoost);
+      ctx.rotate(starWheelAngle * 1.5 + t * 0.62 * spinBoost);
       const crystalGrad = ctx.createRadialGradient(0, 0, 42, 0, 0, 72);
       crystalGrad.addColorStop(0, 'rgba(220, 252, 255, 0.56)');
       crystalGrad.addColorStop(0.6, 'rgba(92, 214, 238, 0.45)');
@@ -1009,7 +1009,7 @@
       this._drawMachineCircularBase(ctx, rBasin, pulseReady, t);
 
       // 2. Multiple Counter-Rotating Star-Wheel Masks (12-pt ice, 8-pt brass, 6-pt crystal)
-      this._drawStarWheelMasks(ctx, rBasin, t, world.pulseActive);
+      this._drawStarWheelMasks(ctx, rBasin, t, world.pulseActive, world.starWheelAngle || 0);
 
       // 3. Cardinal Channel Beacons (N / E / S / W)
       for (const ch of CONFIG.CHANNELS) {

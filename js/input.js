@@ -60,15 +60,15 @@
 
       if (code === 'ArrowUp' || code === 'KeyW') {
         this.directionQueue = 'N';
-      } else if (code === 'ArrowRight' || code === 'KeyD') {
+      } else if (code === 'KeyD') {
         this.directionQueue = 'E';
       } else if (code === 'ArrowDown' || code === 'KeyS') {
         this.directionQueue = 'S';
-      } else if (code === 'ArrowLeft' || code === 'KeyA') {
+      } else if (code === 'KeyA') {
         this.directionQueue = 'W';
-      } else if (code === 'KeyQ') {
+      } else if (code === 'ArrowLeft' || code === 'KeyQ') {
         this.stepQueue = -1;
-      } else if (code === 'KeyE') {
+      } else if (code === 'ArrowRight' || code === 'KeyE') {
         this.stepQueue = 1;
       } else if (code === 'Space') {
         this.pulsePressed = true;

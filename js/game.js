@@ -117,6 +117,8 @@
       this.activeChannel = 'N';
       this.gateAngle = -Math.PI / 2;
       this.targetGateAngle = -Math.PI / 2;
+      this.starWheelAngle = 0;
+      this.targetStarWheelAngle = 0;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -403,6 +405,20 @@
     _onCanvasPointerDown(event) {
       if (!this.stateManager.is(GameState.PLAYING)) return;
       this.sfx.unlock();
+
+      // Clicking on the star-wheel ring rotates it anticlockwise (left half) or clockwise (right half)
+      const rect = this.canvas.getBoundingClientRect();
+      const vx = (event.clientX - rect.left - this.renderer.offsetX) / this.renderer.scale;
+      const vy = (event.clientY - rect.top - this.renderer.offsetY) / this.renderer.scale;
+      const dx = vx - M.CENTER_X;
+      const dy = vy - M.CENTER_Y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist >= 28 && dist <= M.BASIN_RADIUS) {
+        this.input.stepQueue = dx >= 0 ? 1 : -1;
+        return;
+      }
+
       const dir = this.renderer.screenToChannel(event.clientX, event.clientY);
       if (dir) {
         this.input.requestDirection(dir);
@@ -632,15 +648,17 @@
         const curIdx = CHANNEL_ORDER.indexOf(this.activeChannel);
         const nextIdx = (curIdx + step + 4) % 4;
         this.alignToChannel(CHANNEL_ORDER[nextIdx]);
+        this.targetStarWheelAngle += step * (Math.PI / 2);
       }
 
       if (this.input.consumePulse()) {
         this.triggerPulse();
       }
 
-      // Smoothly interpolate the rotating Plainsphere gate toward the chosen channel
+      // Smoothly interpolate the rotating Plainsphere gate and star wheels
       const delta = shortestAngleDelta(this.gateAngle, this.targetGateAngle);
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
+      this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
 
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
