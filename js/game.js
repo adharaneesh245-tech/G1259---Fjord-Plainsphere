@@ -122,6 +122,7 @@
       this.wheelStep = 0;
       this.constellationIndex = 0;
       this.currentConstellation = CONFIG.CONSTELLATIONS[0];
+      this.isConstellationAligned = false;
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -653,18 +654,7 @@
         this.alignToChannel(CHANNEL_ORDER[nextIdx]);
         this.targetStarWheelAngle += step * (Math.PI / 2);
         this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
-
-        if (this.currentConstellation && this.wheelStep === this.currentConstellation.targetStep) {
-          const bonus = Math.round(CONFIG.CONSTELLATION_SCORE * this.combo * this.currentLevel.scoreMult);
-          this.score += bonus;
-          this.pulseCharge = Math.min(M.PULSE_MAX_CHARGE, this.pulseCharge + 15);
-          this.sfx.rune();
-          this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 138, `${this.currentConstellation.name} +${bonus}`, '#ffe89e');
-          this._spawnParticles(M.CENTER_X, M.CENTER_Y, '#9cfcff', 18, 170);
-          this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
-          this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
-          this._syncUI();
-        }
+        this.isConstellationAligned = false;
       }
 
       if (this.input.consumePulse()) {
@@ -675,6 +665,9 @@
       const delta = shortestAngleDelta(this.gateAngle, this.targetGateAngle);
       this.gateAngle += delta * Math.min(1, M.ROTATE_SMOOTH * dt);
       this.starWheelAngle += (this.targetStarWheelAngle - this.starWheelAngle) * Math.min(1, M.ROTATE_SMOOTH * dt);
+
+      // Check whether the rotating star-wheel mask matches the required constellation position
+      this._checkStarAlignment();
 
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
@@ -826,6 +819,28 @@
         }
       }
       this.channelAlerts = alerts;
+    }
+
+    _checkStarAlignment() {
+      if (!this.currentConstellation || this.isConstellationAligned) return;
+
+      const targetAngle = this.currentConstellation.targetStep * (Math.PI / 2);
+      const angleDiff = Math.abs(shortestAngleDelta(this.starWheelAngle, targetAngle));
+
+      if (this.wheelStep === this.currentConstellation.targetStep && angleDiff < 0.08) {
+        this.isConstellationAligned = true;
+        const bonus = Math.round(CONFIG.CONSTELLATION_SCORE * this.combo * this.currentLevel.scoreMult);
+        this.score += bonus;
+        this.pulseCharge = Math.min(M.PULSE_MAX_CHARGE, this.pulseCharge + 15);
+        this.sfx.rune();
+        this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 138, `${this.currentConstellation.name} +${bonus}`, '#ffe89e');
+        this._spawnBurst(M.CENTER_X, M.CENTER_Y, '#9cfcff', 18, 170);
+
+        this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
+        this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
+        this.isConstellationAligned = false;
+        this._syncUI();
+      }
     }
 
     _spawnBurst(x, y, color, count, speed) {
