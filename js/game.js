@@ -1015,6 +1015,13 @@
           } catch (_) {}
           this.victory = true;
           this.stateManager.setState(GameState.GAME_OVER);
+        } else if (this.currentLevel && this.currentLevel.index === 2 && this.constellationsMatched >= 3) {
+          this.unlockedLevel = Math.max(this.unlockedLevel, 3);
+          try {
+            localStorage.setItem('fjord_plainsphere_unlocked_v1', String(this.unlockedLevel));
+          } catch (_) {}
+          this.victory = true;
+          this.stateManager.setState(GameState.GAME_OVER);
         }
         this._syncUI();
       }
@@ -1135,7 +1142,9 @@
         ui.overlayGameOver.hidden = state !== GameState.GAME_OVER;
         const titleEl = ui.overlayGameOver.querySelector('h2');
         if (titleEl) {
-          titleEl.textContent = this.victory ? 'LEVEL 1 COMPLETE! (LEVEL 2 UNLOCKED)' : 'CORE SHATTERED';
+          titleEl.textContent = this.victory
+            ? `LEVEL ${this.currentLevel.index} COMPLETE! (LEVEL ${this.currentLevel.index + 1} UNLOCKED)`
+            : 'CORE SHATTERED';
         }
       }
       if (ui.hudOverlay) {
