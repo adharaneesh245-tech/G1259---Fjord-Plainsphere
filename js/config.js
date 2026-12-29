@@ -47,9 +47,77 @@
     // Scoring & persistence
     RUNE_SCORE: 100,
     BLOCK_SCORE: 25,
+    CONSTELLATION_SCORE: 150,
     RUNES_PER_WAVE: 6,
     STORAGE_KEY: 'fjord_plainsphere_best_v1',
     LEVEL_STORAGE_KEY: 'fjord_plainsphere_level_v1',
+
+    // Glowing star constellation patterns players match by rotating the star wheels
+    CONSTELLATIONS: Object.freeze([
+      Object.freeze({
+        id: 'polaris-cross',
+        name: 'Polaris Cross',
+        targetStep: 1,
+        nodes: [
+          { x: 0, y: -0.75 },
+          { x: 0.55, y: 0 },
+          { x: 0, y: 0.75 },
+          { x: -0.55, y: 0 },
+          { x: 0, y: 0 },
+        ],
+        edges: [[0, 4], [1, 4], [2, 4], [3, 4]],
+      }),
+      Object.freeze({
+        id: 'frost-crown',
+        name: 'Frost Crown',
+        targetStep: 2,
+        nodes: [
+          { x: -0.7, y: 0.35 },
+          { x: -0.4, y: -0.55 },
+          { x: 0, y: -0.15 },
+          { x: 0.4, y: -0.55 },
+          { x: 0.7, y: 0.35 },
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]],
+      }),
+      Object.freeze({
+        id: 'aurora-kite',
+        name: 'Aurora Kite',
+        targetStep: 3,
+        nodes: [
+          { x: 0, y: -0.8 },
+          { x: 0.5, y: -0.1 },
+          { x: 0, y: 0.8 },
+          { x: -0.5, y: -0.1 },
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]],
+      }),
+      Object.freeze({
+        id: 'glacier-trident',
+        name: 'Glacier Trident',
+        targetStep: 0,
+        nodes: [
+          { x: -0.55, y: -0.65 },
+          { x: 0, y: -0.8 },
+          { x: 0.55, y: -0.65 },
+          { x: 0, y: 0.1 },
+          { x: 0, y: 0.8 },
+        ],
+        edges: [[0, 3], [1, 3], [2, 3], [3, 4]],
+      }),
+      Object.freeze({
+        id: 'fjord-diamond',
+        name: 'Fjord Diamond',
+        targetStep: 1,
+        nodes: [
+          { x: 0, y: -0.72 },
+          { x: 0.68, y: 0 },
+          { x: 0, y: 0.72 },
+          { x: -0.68, y: 0 },
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 0]],
+      }),
+    ]),
 
     // Playable icy adventure levels with distinct tuning and live fjord palettes
     LEVELS: Object.freeze([

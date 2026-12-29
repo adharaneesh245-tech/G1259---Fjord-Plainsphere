@@ -119,6 +119,9 @@
       this.targetGateAngle = -Math.PI / 2;
       this.starWheelAngle = 0;
       this.targetStarWheelAngle = 0;
+      this.wheelStep = 0;
+      this.constellationIndex = 0;
+      this.currentConstellation = CONFIG.CONSTELLATIONS[0];
       this.invulnTimer = 0;
       this.pulseCharge = 0;
       this.pulseActive = false;
@@ -649,6 +652,19 @@
         const nextIdx = (curIdx + step + 4) % 4;
         this.alignToChannel(CHANNEL_ORDER[nextIdx]);
         this.targetStarWheelAngle += step * (Math.PI / 2);
+        this.wheelStep = ((Math.round(this.targetStarWheelAngle / (Math.PI / 2)) % 4) + 4) % 4;
+
+        if (this.currentConstellation && this.wheelStep === this.currentConstellation.targetStep) {
+          const bonus = Math.round(CONFIG.CONSTELLATION_SCORE * this.combo * this.currentLevel.scoreMult);
+          this.score += bonus;
+          this.pulseCharge = Math.min(M.PULSE_MAX_CHARGE, this.pulseCharge + 15);
+          this.sfx.rune();
+          this._spawnFloatingText(M.CENTER_X, M.CENTER_Y - 138, `${this.currentConstellation.name} +${bonus}`, '#ffe89e');
+          this._spawnParticles(M.CENTER_X, M.CENTER_Y, '#9cfcff', 18, 170);
+          this.constellationIndex = (this.constellationIndex + 1) % CONFIG.CONSTELLATIONS.length;
+          this.currentConstellation = CONFIG.CONSTELLATIONS[this.constellationIndex];
+          this._syncUI();
+        }
       }
 
       if (this.input.consumePulse()) {

@@ -167,6 +167,11 @@
       // 5. Central Plainsphere Machine (basin, brass dial, crystal core, rotating gate)
       this._drawPlainsphereMachine(ctx, world, pal);
 
+      // 5b. Target Constellation Pattern Preview
+      if (world.currentConstellation) {
+        this._drawTargetConstellationPanel(ctx, world.currentConstellation, world.wheelStep || 0, world.time || 0);
+      }
+
       // 6. Resonance Pulse Shockwave traveling down all 4 channels
       if (world.pulseActive) {
         this._drawPulseWave(ctx, world.pulseRadius, world.pulseAlpha);
@@ -834,6 +839,85 @@
       ctx.restore();
     }
 
+    _drawConstellationGlyph(ctx, constellation, radius, t, glowColor = '#9cfcff') {
+      const pulse = 0.78 + Math.sin(t * 4.2) * 0.22;
+
+      // Glowing constellation lines
+      ctx.save();
+      ctx.strokeStyle = `rgba(156, 252, 255, ${0.55 * pulse})`;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      for (const [aIdx, bIdx] of constellation.edges) {
+        const a = constellation.nodes[aIdx];
+        const b = constellation.nodes[bIdx];
+        if (!a || !b) continue;
+        ctx.moveTo(a.x * radius, a.y * radius);
+        ctx.lineTo(b.x * radius, b.y * radius);
+      }
+      ctx.stroke();
+
+      // Glowing stars at each node
+      for (let i = 0; i < constellation.nodes.length; i++) {
+        const n = constellation.nodes[i];
+        const sx = n.x * radius;
+        const sy = n.y * radius;
+        const starR = 3.2 + Math.sin(t * 5 + i) * 0.7;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(sx, sy, starR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawWheelConstellation(ctx, radius, constellation, starWheelAngle, t) {
+      ctx.save();
+      ctx.rotate(starWheelAngle);
+      this._drawConstellationGlyph(ctx, constellation, radius, t, '#9cfcff');
+      ctx.restore();
+    }
+
+    _drawTargetConstellationPanel(ctx, constellation, wheelStep, t) {
+      const px = 1110;
+      const py = 185;
+      const boxR = 54;
+      const aligned = wheelStep === constellation.targetStep;
+
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Frosted medallion backdrop
+      ctx.fillStyle = 'rgba(7, 24, 40, 0.78)';
+      ctx.strokeStyle = aligned ? 'rgba(255, 232, 158, 0.9)' : 'rgba(136, 228, 255, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, boxR + 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Target orientation
+      ctx.save();
+      ctx.rotate(constellation.targetStep * (Math.PI / 2));
+      this._drawConstellationGlyph(ctx, constellation, boxR * 0.78, t, aligned ? '#ffe89e' : '#9cfcff');
+      ctx.restore();
+
+      // Label
+      ctx.fillStyle = '#bfefff';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TARGET PATTERN', 0, -boxR - 20);
+      ctx.fillStyle = '#ffe89e';
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.fillText(constellation.name.toUpperCase(), 0, boxR + 28);
+
+      ctx.restore();
+    }
+
     _drawCentralMechanism(ctx, rCore, gateAngle, pct, pulseReady, invulnTimer, t, pulseActive) {
       const spinBoost = pulseActive ? 2.6 : 1.0;
 
@@ -1010,6 +1094,11 @@
 
       // 2. Multiple Counter-Rotating Star-Wheel Masks (12-pt ice, 8-pt brass, 6-pt crystal)
       this._drawStarWheelMasks(ctx, rBasin, t, world.pulseActive, world.starWheelAngle || 0);
+
+      // 2b. Glowing Constellation Stars on the rotating wheel + Target Pattern display
+      if (world.currentConstellation) {
+        this._drawWheelConstellation(ctx, rBasin - 16, world.currentConstellation, world.starWheelAngle || 0, t);
+      }
 
       // 3. Cardinal Channel Beacons (N / E / S / W)
       for (const ch of CONFIG.CHANNELS) {
